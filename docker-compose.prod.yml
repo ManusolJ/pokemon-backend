@@ -15,6 +15,9 @@ services:
       - .env.prod
     ports:
       - "127.0.0.1:8080:8080"
+    mem_limit: 1g
+    security_opt:
+      - "no-new-privileges:true"
     networks:
       - homelab
     healthcheck:
