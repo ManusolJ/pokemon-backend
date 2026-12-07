@@ -13,7 +13,7 @@ import com.poketeambuilder.infrastructure.security.AuthenticatedUser;
 import com.poketeambuilder.services.query.SeedLogQueryService;
 import com.poketeambuilder.services.query.AuditLogQueryService;
 import com.poketeambuilder.services.command.SeedLogCommandService;
-import com.poketeambuilder.services.stats.UsageStatsQueryService;
+import com.poketeambuilder.services.query.UsageStatsQueryService;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

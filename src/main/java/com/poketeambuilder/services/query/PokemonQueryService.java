@@ -23,6 +23,8 @@ import com.poketeambuilder.repositories.PokemonAbilityRepository;
 import com.poketeambuilder.utils.enums.SearchOperation;
 import com.poketeambuilder.utils.specification.SpecificationBuilder;
 
+import com.poketeambuilder.services.command.SearchMissCommandService;
+
 import org.springframework.stereotype.Service;
 
 import org.springframework.cache.CacheManager;
@@ -91,17 +93,19 @@ public class PokemonQueryService extends AbstractQueryService<Pokemon, Integer, 
     private final PokemonMapper pokemonMapper;
     private final PokemonRepository pokemonRepository;
     private final PokemonAbilityRepository pokemonAbilityRepository;
+    private final SearchMissCommandService searchMissCommandService;
 
-    public PokemonQueryService(CacheManager cacheManager, PokemonMapper pokemonMapper, PokemonRepository pokemonRepository, PokemonAbilityRepository pokemonAbilityRepository) {
+    public PokemonQueryService(CacheManager cacheManager, PokemonMapper pokemonMapper, PokemonRepository pokemonRepository, PokemonAbilityRepository pokemonAbilityRepository, SearchMissCommandService searchMissCommandService) {
         super(cacheManager);
         this.pokemonMapper = pokemonMapper;
         this.pokemonRepository = pokemonRepository;
         this.pokemonAbilityRepository = pokemonAbilityRepository;
+        this.searchMissCommandService = searchMissCommandService;
     }
 
     @Override
-    protected boolean recordsSearchMisses() {
-        return true;
+    protected void onMissedSearch(String term) {
+        searchMissCommandService.record(getEntityName(), term);
     }
 
     @Override

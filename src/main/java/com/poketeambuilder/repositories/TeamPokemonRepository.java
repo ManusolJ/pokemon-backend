@@ -3,6 +3,7 @@ package com.poketeambuilder.repositories;
 import java.util.List;
 import java.util.Collection;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Modifying;
@@ -11,6 +12,7 @@ import com.poketeambuilder.entities.Team;
 import com.poketeambuilder.entities.TeamPokemon;
 
 import com.poketeambuilder.repositories.projections.TeamSpriteProjection;
+import com.poketeambuilder.repositories.projections.PokemonUsageProjection;
 
 /**
  * CRUD + targeted reads for {@link TeamPokemon}. The bulk read joins every association
@@ -61,4 +63,18 @@ public interface TeamPokemonRepository extends BaseRepository<TeamPokemon, Long>
              ORDER BY tp.slot ASC
             """)
     List<TeamSpriteProjection> findSpritesByTeamIdIn(@Param("teamIds") Collection<Long> teamIds);
+
+    /**
+     * Pokémon forms by how many teams include them, most used first. {@code pageable} caps the
+     * count; the query sets its own order.
+     */
+    @Query("""
+            SELECT tp.pokemon.id AS pokemonId,
+                   tp.pokemon.name AS name,
+                   COUNT(DISTINCT tp.team.id) AS teams
+              FROM TeamPokemon tp
+             GROUP BY tp.pokemon.id, tp.pokemon.name
+             ORDER BY COUNT(DISTINCT tp.team.id) DESC, tp.pokemon.id ASC
+            """)
+    List<PokemonUsageProjection> findMostUsedPokemon(Pageable pageable);
 }

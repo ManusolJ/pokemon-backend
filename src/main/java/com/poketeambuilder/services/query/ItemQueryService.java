@@ -15,6 +15,8 @@ import com.poketeambuilder.repositories.ItemRepository;
 import com.poketeambuilder.utils.enums.SearchOperation;
 import com.poketeambuilder.utils.specification.SpecificationBuilder;
 
+import com.poketeambuilder.services.command.SearchMissCommandService;
+
 import org.springframework.stereotype.Service;
 
 import org.springframework.cache.CacheManager;
@@ -38,16 +40,18 @@ public class ItemQueryService extends AbstractQueryService<Item, Integer, ItemFi
 
     private final ItemMapper itemMapper;
     private final ItemRepository itemRepository;
+    private final SearchMissCommandService searchMissCommandService;
 
-    public ItemQueryService(CacheManager cacheManager, ItemMapper itemMapper, ItemRepository itemRepository) {
+    public ItemQueryService(CacheManager cacheManager, ItemMapper itemMapper, ItemRepository itemRepository, SearchMissCommandService searchMissCommandService) {
         super(cacheManager);
         this.itemMapper = itemMapper;
         this.itemRepository = itemRepository;
+        this.searchMissCommandService = searchMissCommandService;
     }
 
     @Override
-    protected boolean recordsSearchMisses() {
-        return true;
+    protected void onMissedSearch(String term) {
+        searchMissCommandService.record(getEntityName(), term);
     }
 
     @Override

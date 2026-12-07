@@ -9,13 +9,9 @@ import com.poketeambuilder.repositories.BaseRepository;
 
 import com.poketeambuilder.mappers.common.ReadMapper;
 
-import com.poketeambuilder.services.stats.SearchMissRecorder;
-
 import com.poketeambuilder.utils.pagination.SortRules;
+import com.poketeambuilder.utils.search.NameOnlySearch;
 
-import java.lang.reflect.Modifier;
-
-import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -30,11 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 
-import org.springframework.beans.factory.annotation.Autowired;
-
 import org.springframework.core.GenericTypeResolver;
 import org.springframework.util.ClassUtils;
-import org.springframework.util.ReflectionUtils;
 
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -64,11 +57,8 @@ import lombok.RequiredArgsConstructor;
 public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, R> implements QueryInterface<R, ID, F> {
 
     private static final String ID_FIELD = "id";
-    private static final String NAME_FIELD = "name";
 
     private final CacheManager cacheManager;
-
-    private SearchMissRecorder searchMissRecorder;
 
     private volatile Class<?> entityType;
 
@@ -88,16 +78,10 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
     protected abstract Specification<E> buildSpecification(@NotNull F filter);
 
     /**
-     * Whether a name search that finds nothing is counted for the admin stats. Catalog services
-     * that users search by name opt in.
+     * Called when a search by name alone finds nothing, with that name. Catalog services that
+     * users search by name override it to count the miss; the default does nothing.
      */
-    protected boolean recordsSearchMisses() {
-        return false;
-    }
-
-    @Autowired(required = false)
-    void setSearchMissRecorder(SearchMissRecorder searchMissRecorder) {
-        this.searchMissRecorder = searchMissRecorder;
+    protected void onMissedSearch(String term) {
     }
 
     @Override
@@ -137,52 +121,18 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
     }
 
     /**
-     * Counts {@code page} as a missed search when it is the empty first page of a search by name
-     * alone. With other criteria set (type, generation, learnable by...) an empty result says
-     * nothing about the name, so it is not counted. Returns {@code page} unchanged.
+     * Hands an empty first page of a name-only search to {@link #onMissedSearch(String)}. With
+     * other criteria set (type, generation, learnable by...) an empty result says nothing about
+     * the name, so it isn't reported. Returns {@code page} unchanged.
      */
     protected <T> Page<T> noteMiss(F filter, Pageable pageable, Page<T> page) {
-        if (searchMissRecorder == null || !recordsSearchMisses()
-                || pageable.getPageNumber() != 0 || page.getTotalElements() != 0) {
-            return page;
-        }
-        String term = nameOnlySearch(filter);
-        if (term != null) {
-            searchMissRecorder.record(getEntityName(), term);
+        if (pageable.getPageNumber() == 0 && page.getTotalElements() == 0) {
+            String term = NameOnlySearch.termOf(filter);
+            if (term != null) {
+                onMissedSearch(term);
+            }
         }
         return page;
-    }
-
-    /**
-     * The filter's {@code name} when it is the only criterion set, otherwise {@code null}.
-     * Empty collections and blank strings count as unset.
-     */
-    static String nameOnlySearch(Object filter) {
-        String[] name = {null};
-        boolean[] otherCriteria = {false};
-        ReflectionUtils.doWithFields(filter.getClass(), field -> {
-            ReflectionUtils.makeAccessible(field);
-            Object value = field.get(filter);
-            if (NAME_FIELD.equals(field.getName())) {
-                name[0] = value instanceof String text && !text.isBlank() ? text : null;
-            } else if (isSet(value)) {
-                otherCriteria[0] = true;
-            }
-        }, field -> !Modifier.isStatic(field.getModifiers()));
-        return otherCriteria[0] ? null : name[0];
-    }
-
-    private static boolean isSet(Object value) {
-        if (value == null) {
-            return false;
-        }
-        if (value instanceof String text) {
-            return !text.isBlank();
-        }
-        if (value instanceof Collection<?> values) {
-            return !values.isEmpty();
-        }
-        return true;
     }
 
     /**

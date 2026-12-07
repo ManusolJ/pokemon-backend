@@ -23,6 +23,8 @@ import com.poketeambuilder.utils.enums.SearchOperation;
 import com.poketeambuilder.utils.pagination.SortRules;
 import com.poketeambuilder.utils.specification.SpecificationBuilder;
 
+import com.poketeambuilder.services.command.SearchMissCommandService;
+
 import org.springframework.cache.CacheManager;
 
 import org.springframework.data.domain.Page;
@@ -61,19 +63,22 @@ public class MoveQueryService extends AbstractQueryService<Move, Integer, MoveFi
     private final MoveRepository moveRepository;
     private final PokemonMoveMapper pokemonMoveMapper;
     private final PokemonMoveRepository pokemonMoveRepository;
+    private final SearchMissCommandService searchMissCommandService;
 
     public MoveQueryService(CacheManager cacheManager, MoveMapper moveMapper, MoveRepository moveRepository,
-                            PokemonMoveMapper pokemonMoveMapper, PokemonMoveRepository pokemonMoveRepository) {
+                            PokemonMoveMapper pokemonMoveMapper, PokemonMoveRepository pokemonMoveRepository,
+            SearchMissCommandService searchMissCommandService) {
         super(cacheManager);
         this.moveMapper = moveMapper;
         this.moveRepository = moveRepository;
         this.pokemonMoveMapper = pokemonMoveMapper;
         this.pokemonMoveRepository = pokemonMoveRepository;
+        this.searchMissCommandService = searchMissCommandService;
     }
 
     @Override
-    protected boolean recordsSearchMisses() {
-        return true;
+    protected void onMissedSearch(String term) {
+        searchMissCommandService.record(getEntityName(), term);
     }
 
     @Override

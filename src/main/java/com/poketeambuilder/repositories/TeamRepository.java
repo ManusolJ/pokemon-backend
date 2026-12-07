@@ -1,6 +1,8 @@
 package com.poketeambuilder.repositories;
 
+import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 import com.poketeambuilder.entities.Team;
 
@@ -33,4 +35,19 @@ public interface TeamRepository extends BaseRepository<Team, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Team t WHERE t.id = :id")
     Optional<Team> findByIdForUpdate(@Param("id") Long id);
+
+    /** Teams visible in the public listing. Usage stats total. */
+    long countByIsPublicTrue();
+
+    /** Creation instants since {@code since}. Bucketed per day by the usage stats. */
+    @Query("SELECT t.createdAt FROM Team t WHERE t.createdAt >= :since")
+    List<Instant> findCreatedAtSince(@Param("since") Instant since);
+
+    /**
+     * Teams saved again after creation whose last save is at or after {@code since}. Every
+     * update bumps {@code version} (likes don't: the like counter is written by a trigger), so
+     * {@code version > 0} means the team was edited at least once.
+     */
+    @Query("SELECT COUNT(t) FROM Team t WHERE t.updatedAt >= :since AND t.version > 0")
+    long countEditedSince(@Param("since") Instant since);
 }

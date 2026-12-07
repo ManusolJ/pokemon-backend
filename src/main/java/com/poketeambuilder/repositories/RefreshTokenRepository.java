@@ -53,4 +53,11 @@ public interface RefreshTokenRepository extends BaseRepository<RefreshToken, Lon
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.expiresAt < :cutoff")
     void deleteByExpiresAtBefore(@Param("cutoff") Instant cutoff);
+
+    /**
+     * Distinct users issued a token since {@code since}: a sign-in or a refresh, so users active
+     * in that span. Expired tokens are purged daily, so this can't look back past their lifetime.
+     */
+    @Query("SELECT COUNT(DISTINCT rt.user.id) FROM RefreshToken rt WHERE rt.createdAt >= :since")
+    long countUsersIssuedTokensSince(@Param("since") Instant since);
 }

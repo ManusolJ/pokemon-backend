@@ -1,4 +1,4 @@
-package com.poketeambuilder.services.query;
+package com.poketeambuilder.utils.search;
 
 import java.util.List;
 
@@ -16,9 +16,9 @@ class NameOnlySearchTest {
     @SuppressWarnings("unused")
     private static final class Filter {
         private static final String CONSTANT = "ignored";
-        private String name;
-        private Integer typeId;
-        private List<Integer> ids;
+        private final String name;
+        private final Integer typeId;
+        private final List<Integer> ids;
 
         Filter(String name, Integer typeId, List<Integer> ids) {
             this.name = name;
@@ -30,20 +30,20 @@ class NameOnlySearchTest {
     @Test
     @DisplayName("Returns the name when nothing else is set")
     void nameAlone() {
-        assertThat(AbstractQueryService.nameOnlySearch(new Filter("pikachuu", null, List.of())))
-                .isEqualTo("pikachuu");
+        assertThat(NameOnlySearch.termOf(new Filter("pikachuu", null, List.of()))).isEqualTo("pikachuu");
     }
 
     @Test
     @DisplayName("Ignores searches with other criteria")
     void nameWithOtherCriteria() {
-        assertThat(AbstractQueryService.nameOnlySearch(new Filter("pikachuu", 10, null))).isNull();
-        assertThat(AbstractQueryService.nameOnlySearch(new Filter("pikachuu", null, List.of(25)))).isNull();
+        assertThat(NameOnlySearch.termOf(new Filter("pikachuu", 10, null))).isNull();
+        assertThat(NameOnlySearch.termOf(new Filter("pikachuu", null, List.of(25)))).isNull();
     }
 
     @Test
     @DisplayName("Ignores filters without a name")
     void noName() {
-        assertThat(AbstractQueryService.nameOnlySearch(new Filter(" ", null, null))).isNull();
+        assertThat(NameOnlySearch.termOf(new Filter(" ", null, null))).isNull();
+        assertThat(NameOnlySearch.termOf(null)).isNull();
     }
 }

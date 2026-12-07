@@ -69,6 +69,11 @@ public abstract class PostgresTestBase {
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
+        registerDatasource(registry);
+    }
+
+    /** Points the context at the external database or the shared container. */
+    static void registerDatasource(DynamicPropertyRegistry registry) {
         if (EXTERNAL_URL != null) {
             registry.add("spring.datasource.url", () -> EXTERNAL_URL);
             registry.add("spring.datasource.username", () -> EXTERNAL_USER);
@@ -81,7 +86,7 @@ public abstract class PostgresTestBase {
         registry.add("spring.datasource.password", startedContainer()::getPassword);
     }
 
-    private static synchronized PostgreSQLContainer<?> startedContainer() {
+    static synchronized PostgreSQLContainer<?> startedContainer() {
         if (container == null) {
             container = new PostgreSQLContainer<>(POSTGRES_IMAGE);
             container.start();

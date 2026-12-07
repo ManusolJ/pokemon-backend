@@ -17,7 +17,7 @@ import com.poketeambuilder.services.command.SeedLogCommandService;
 import com.poketeambuilder.services.command.TeamCommandService;
 import com.poketeambuilder.services.command.UserCommandService;
 import com.poketeambuilder.services.query.AuditLogQueryService;
-import com.poketeambuilder.services.stats.UsageStatsQueryService;
+import com.poketeambuilder.services.query.UsageStatsQueryService;
 import com.poketeambuilder.services.query.PokemonQueryService;
 import com.poketeambuilder.services.query.SeedLogQueryService;
 import com.poketeambuilder.services.query.TeamQueryService;

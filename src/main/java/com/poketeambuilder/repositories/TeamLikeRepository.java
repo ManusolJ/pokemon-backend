@@ -2,6 +2,7 @@ package com.poketeambuilder.repositories;
 
 import java.util.List;
 import java.util.Collection;
+import java.time.Instant;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Modifying;
@@ -31,4 +32,8 @@ public interface TeamLikeRepository extends BaseRepository<TeamLike, TeamLikeId>
      */
     @Query("SELECT tl.team.id FROM TeamLike tl WHERE tl.user.id = :userId AND tl.team.id IN :teamIds")
     List<Long> findLikedTeamIds(@Param("userId") Long userId, @Param("teamIds") Collection<Long> teamIds);
+
+    /** Instants of likes given since {@code since}. Bucketed per day by the usage stats. */
+    @Query("SELECT tl.createdAt FROM TeamLike tl WHERE tl.createdAt >= :since")
+    List<Instant> findCreatedAtSince(@Param("since") Instant since);
 }

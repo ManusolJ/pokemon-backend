@@ -65,4 +65,11 @@ public interface UserRepository extends BaseRepository<AppUser, Long> {
     @Transactional
     @Query("DELETE FROM AppUser u WHERE u.deletedAt IS NOT NULL AND u.deletedAt < :cutoff")
     int purgeDeletedBefore(Instant cutoff);
+
+    /** Accounts that haven't been deleted. Usage stats total. */
+    long countByDeletedAtIsNull();
+
+    /** Registration instants since {@code since}, deleted accounts included. Bucketed per day by the usage stats. */
+    @Query("SELECT u.createdAt FROM AppUser u WHERE u.createdAt >= :since")
+    List<Instant> findCreatedAtSince(@Param("since") Instant since);
 }
