@@ -104,6 +104,11 @@ public class SpeciesQueryService extends AbstractQueryService<PokemonSpecies, In
     }
 
     @Override
+    protected boolean recordsSearchMisses() {
+        return true;
+    }
+
+    @Override
     protected String getEntityName() {
         return "Species";
     }
@@ -139,7 +144,7 @@ public class SpeciesQueryService extends AbstractQueryService<PokemonSpecies, In
 
         List<PokemonSpecies> speciesList = page.getContent();
         if (speciesList.isEmpty()) {
-            return new PageImpl<>(List.of(), pageable, page.getTotalElements());
+            return noteMiss(filter, pageable, new PageImpl<>(List.of(), pageable, page.getTotalElements()));
         }
 
         List<Integer> speciesIds = speciesList.stream().map(PokemonSpecies::getId).toList();

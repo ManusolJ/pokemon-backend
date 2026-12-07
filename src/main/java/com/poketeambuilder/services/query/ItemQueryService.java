@@ -46,6 +46,11 @@ public class ItemQueryService extends AbstractQueryService<Item, Integer, ItemFi
     }
 
     @Override
+    protected boolean recordsSearchMisses() {
+        return true;
+    }
+
+    @Override
     protected String getEntityName() {
         return "Item";
     }

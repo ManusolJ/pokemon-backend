@@ -72,6 +72,11 @@ public class MoveQueryService extends AbstractQueryService<Move, Integer, MoveFi
     }
 
     @Override
+    protected boolean recordsSearchMisses() {
+        return true;
+    }
+
+    @Override
     protected String getEntityName() {
         return "Move";
     }

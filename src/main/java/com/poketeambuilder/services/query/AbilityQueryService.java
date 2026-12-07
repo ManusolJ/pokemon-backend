@@ -46,6 +46,11 @@ public class AbilityQueryService extends AbstractQueryService<Ability, Integer, 
     }
 
     @Override
+    protected boolean recordsSearchMisses() {
+        return true;
+    }
+
+    @Override
     protected String getEntityName() {
         return "Ability";
     }

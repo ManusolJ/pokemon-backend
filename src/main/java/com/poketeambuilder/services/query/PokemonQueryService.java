@@ -100,6 +100,11 @@ public class PokemonQueryService extends AbstractQueryService<Pokemon, Integer, 
     }
 
     @Override
+    protected boolean recordsSearchMisses() {
+        return true;
+    }
+
+    @Override
     protected String getEntityName() {
         return "Pokemon";
     }

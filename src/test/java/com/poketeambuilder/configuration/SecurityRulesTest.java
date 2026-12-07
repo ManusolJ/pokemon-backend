@@ -17,6 +17,7 @@ import com.poketeambuilder.services.command.SeedLogCommandService;
 import com.poketeambuilder.services.command.TeamCommandService;
 import com.poketeambuilder.services.command.UserCommandService;
 import com.poketeambuilder.services.query.AuditLogQueryService;
+import com.poketeambuilder.services.stats.UsageStatsQueryService;
 import com.poketeambuilder.services.query.PokemonQueryService;
 import com.poketeambuilder.services.query.SeedLogQueryService;
 import com.poketeambuilder.services.query.TeamQueryService;
@@ -94,6 +95,7 @@ class SecurityRulesTest {
     @MockitoBean private SeedLogQueryService seedLogQueryService;
     @MockitoBean private SeedLogCommandService seedLogCommandService;
     @MockitoBean private AuditLogQueryService auditLogQueryService;
+    @MockitoBean private UsageStatsQueryService usageStatsQueryService;
 
     @BeforeEach
     void stubSeedTrigger() {
@@ -194,6 +196,19 @@ class SecurityRulesTest {
         void adminReachesTheSeedTrigger() throws Exception {
             mockMvc.perform(post("/api/admin/seed").with(user(signedIn(1L, "oak", "ROLE_ADMIN"))))
                     .andExpect(status().isAccepted());
+        }
+
+        @Test
+        @DisplayName("Usage stats are for admins only, and the window is bounded")
+        void usageStatsAreAdminOnly() throws Exception {
+            mockMvc.perform(get("/api/admin/stats")).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/admin/stats").with(user(signedIn(2L, "ash", "ROLE_USER"))))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/admin/stats").with(user(signedIn(1L, "oak", "ROLE_ADMIN"))))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/admin/stats").param("days", "365")
+                            .with(user(signedIn(1L, "oak", "ROLE_ADMIN"))))
+                    .andExpect(status().isBadRequest());
         }
 
         @Test

@@ -154,6 +154,9 @@ Plus a type-effectiveness matrix that resolves dual-type defending combinations.
 - **Seed logs:** every run recorded with trigger, duration, records inserted, error count
   and terminal state. A representative run: **127,633 records in 15m 43s with 0 errors.**
 - **Audit logs:** a separate trail of administrative actions.
+- **Usage stats:** registrations, teams, likes, signed-in users, the most used Pokémon and
+  catalog searches that found nothing, counted from the app's own tables (no tracking script).
+  Page visits come from Cloudflare Web Analytics on the frontend.
 
 ---
 
