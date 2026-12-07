@@ -183,9 +183,14 @@ public class AuthService {
         return principal;
     }
 
+    /**
+     * An identifier with an {@code @} is looked up as an email first, then as a username: names
+     * registered before {@code UsernameRules} may contain one, and would otherwise never log in.
+     */
     private Optional<AppUser> resolveUser(String identifier) {
         if (identifier.contains("@")) {
-            return appUserRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(IdentifierNormalizer.email(identifier));
+            return appUserRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(IdentifierNormalizer.email(identifier))
+                    .or(() -> appUserRepository.findByUsernameIgnoreCaseAndDeletedAtIsNull(identifier));
         }
 
         return appUserRepository.findByUsernameIgnoreCaseAndDeletedAtIsNull(identifier);
