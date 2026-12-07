@@ -8,28 +8,19 @@ spring:
     hibernate:
       ddl-auto: none
 
-  # Baselining on migrate silently accepts a non-empty schema that wasn't
-  # tracked by Flyway.
   flyway:
     clean-disabled: true
     baseline-on-migrate: false
 
-  # Let in-flight requests finish on SIGTERM before the JVM exits.
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
 server:
   shutdown: graceful
-  # No forward-headers-strategy: honouring X-Forwarded-For would let anything that can reach the
-  # app pick its own client address. The real client comes from CF-Connecting-IP, and only when
-  # the request arrives from a trusted proxy (app.rate-limit below).
 
 app:
   rate-limit:
     client-ip-header: ${RATE_LIMIT_CLIENT_IP_HEADER:CF-Connecting-IP}
-    # cloudflared runs on the host and reaches the container through the published port, so its
-    # requests arrive from the gateway of the `homelab` network (172.20.0.0/16). Other containers
-    # on that network are not trusted.
     trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:172.20.0.1,127.0.0.1,::1}
 
 # Disable Swagger / OpenAPI in prod.
