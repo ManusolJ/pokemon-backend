@@ -288,7 +288,9 @@ be revoked" gap.
 
 Authentication endpoints are rate-limited per IP with Bucket4j. A login endpoint with no
 throttle is a credential-stuffing target from the day it is public, and this application
-runs on hardware I own. Behind the tunnel the client address comes from Cloudflare's
+runs on hardware I own. Each endpoint group has its own budget: the contact form and
+password-reset e-mails are capped per day, so nobody can use the server to flood an inbox,
+and spending one budget never locks a client out of logging in or refreshing a session. Behind the tunnel the client address comes from Cloudflare's
 `CF-Connecting-IP` header rather than `X-Forwarded-For`, which the client controls.
 
 ### Caching and pagination
