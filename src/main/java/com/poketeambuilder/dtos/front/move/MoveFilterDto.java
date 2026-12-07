@@ -2,7 +2,11 @@ package com.poketeambuilder.dtos.front.move;
 
 import com.poketeambuilder.interfaces.FilterDtoInterface;
 
+import java.util.List;
+
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import lombok.Getter;
 
@@ -13,6 +17,10 @@ import lombok.Getter;
 public class MoveFilterDto implements FilterDtoInterface {
 
     private Integer id;
+
+    /** Batch lookup: only these moves. At most one page (100) at a time; an empty list matches nothing. */
+    @Size(max = 100, message = "At most 100 ids per request")
+    private List<@NotNull Integer> ids;
 
     private Integer pokemonId;
 

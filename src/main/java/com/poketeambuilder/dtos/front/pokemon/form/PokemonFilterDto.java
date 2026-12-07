@@ -4,6 +4,9 @@ import java.util.List;
 
 import com.poketeambuilder.interfaces.FilterDtoInterface;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 import lombok.Getter;
 
 /**
@@ -13,6 +16,10 @@ import lombok.Getter;
 public class PokemonFilterDto implements FilterDtoInterface {
 
     private Integer id;
+
+    /** Batch lookup: only these forms. At most one page (100) at a time; an empty list matches nothing. */
+    @Size(max = 100, message = "At most 100 ids per request")
+    private List<@NotNull Integer> ids;
 
     private String name;
     private String nameExact;

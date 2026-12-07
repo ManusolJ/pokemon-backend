@@ -2,6 +2,9 @@ package com.poketeambuilder.utils.specification;
 
 import com.poketeambuilder.utils.enums.SearchOperation;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 
@@ -11,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -120,6 +124,38 @@ class BaseSpecificationTest {
         verify(cb).lessThanOrEqualTo(any(), eq(120));
 
         assertThat(path).isNotNull();
+    }
+
+    @Test
+    @DisplayName("IN maps a list of values to path IN (...)")
+    void inMapsToPathIn() {
+        Path<Object> path = objectPath();
+        List<Integer> ids = List.of(3, 1, 2);
+
+        toPredicate(new SearchCriteria("id", ids, SearchOperation.IN));
+
+        verify(path).in(ids);
+    }
+
+    @Test
+    @DisplayName("IN with an empty list matches nothing instead of everything")
+    void inWithEmptyListMatchesNothing() {
+        Path<Object> path = objectPath();
+        Predicate none = mock(Predicate.class);
+        when(cb.disjunction()).thenReturn(none);
+
+        assertThat(toPredicate(new SearchCriteria("id", List.of(), SearchOperation.IN))).isSameAs(none);
+        verify(path, never()).in(any(Collection.class));
+    }
+
+    @Test
+    @DisplayName("IN against a non-collection value is rejected")
+    void inRejectsNonCollectionValues() {
+        objectPath();
+
+        assertThatThrownBy(() -> toPredicate(new SearchCriteria("id", 7, SearchOperation.IN)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("IN");
     }
 
     private Predicate toPredicate(SearchCriteria criteria) {

@@ -3,6 +3,7 @@ package com.poketeambuilder.utils.specification;
 import com.poketeambuilder.utils.enums.SearchOperation;
 
 import java.io.Serial;
+import java.util.Collection;
 
 import org.springframework.data.jpa.domain.Specification;
 
@@ -52,6 +53,13 @@ public class BaseSpecification<T> implements Specification<T> {
             case IS_NULL -> cb.isNull(path);
 
             case GREATER_THAN_OR_EQUAL, LESS_THAN_OR_EQUAL -> buildComparablePredicate(operation, path, value, cb);
+
+            case IN -> {
+                if (!(value instanceof Collection<?> values)) {
+                    throw new IllegalArgumentException("IN operation requires a Collection value");
+                }
+                yield values.isEmpty() ? cb.disjunction() : path.in(values);
+            }
         };
     }
 

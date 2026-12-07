@@ -12,6 +12,7 @@ import com.poketeambuilder.utils.specification.SpecificationBuilder;
  * {@link ValuedEnum} pattern.
  */
 public enum SearchOperation {
+    IN,
     LIKE,
     EQUAL,
     IS_NULL,
