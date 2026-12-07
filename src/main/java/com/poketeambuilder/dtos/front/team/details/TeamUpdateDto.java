@@ -25,4 +25,7 @@ public class TeamUpdateDto {
     @NotNull
     @Size(min = 1, max = 6, message = "A team must have between 1 and 6 Pokemon")
     private List<TeamPokemonCreateDto> pokemon;
+
+    /** The {@code version} the client last read; see {@link TeamPatchDto#getVersion()}. */
+    private Long version;
 }

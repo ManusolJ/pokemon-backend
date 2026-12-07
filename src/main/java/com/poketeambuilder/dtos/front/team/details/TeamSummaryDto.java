@@ -17,6 +17,7 @@ public record TeamSummaryDto(
     Integer likeCount,
     Instant createdAt,
     Instant updatedAt,
+    long version,
     UserSummaryDto owner,
     List<String> pokemonSprites,
     Boolean likedByCurrentUser
@@ -24,6 +25,6 @@ public record TeamSummaryDto(
 
     /** Copy with the sprite strip and per-viewer like flag filled in; see {@link TeamReadDto#withRosterAndLike}. */
     public TeamSummaryDto withSpritesAndLike(List<String> sprites, boolean liked) {
-        return new TeamSummaryDto(id, name, slug, isPublic, likeCount, createdAt, updatedAt, owner, sprites, liked);
+        return new TeamSummaryDto(id, name, slug, isPublic, likeCount, createdAt, updatedAt, version, owner, sprites, liked);
     }
 }

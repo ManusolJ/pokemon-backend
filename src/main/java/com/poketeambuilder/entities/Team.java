@@ -3,6 +3,7 @@ package com.poketeambuilder.entities;
 import java.time.Instant;
 
 import jakarta.persistence.Id;
+import jakarta.persistence.Version;
 import jakarta.persistence.Table;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,6 +33,10 @@ import lombok.AllArgsConstructor;
  * on its own when a public team (whose slug was on show in the public listing) goes private. {@link #likeCount} is denormalised from {@link TeamLike} so listings don't
  * need an aggregate query. A database trigger owns it; the mapping is read-only after
  * insert so saving a team loaded before a like can't write a stale count back.
+ *
+ * <p>{@link #version} is the optimistic-lock counter. Clients send back the version they read,
+ * so an edit based on an outdated copy (another tab, another device) is refused instead of
+ * silently overwriting the newer state - visibility included.</p>
  */
 @Entity
 @Getter
@@ -75,6 +80,10 @@ public class Team {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     /** Sets {@link #createdAt} and {@link #updatedAt} to the current instant before the first insert. */
     @PrePersist

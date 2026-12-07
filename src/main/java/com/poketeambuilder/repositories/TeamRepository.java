@@ -4,6 +4,9 @@ import java.util.Optional;
 
 import com.poketeambuilder.entities.Team;
 
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,4 +25,12 @@ public interface TeamRepository extends BaseRepository<Team, Long> {
      */
     @Query("SELECT t.id FROM Team t WHERE t.slug = :slug AND t.owner.deletedAt IS NULL")
     Optional<Long> findShareableIdBySlug(@Param("slug") String slug);
+
+    /**
+     * Loads a team and holds its row lock until the transaction ends. Edits of one team run one
+     * at a time, so the version a request checks is still the version it writes over.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Team t WHERE t.id = :id")
+    Optional<Team> findByIdForUpdate(@Param("id") Long id);
 }

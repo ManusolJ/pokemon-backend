@@ -5,12 +5,15 @@ import java.util.Optional;
 
 import com.poketeambuilder.dtos.front.team.details.TeamCreateDto;
 import com.poketeambuilder.dtos.front.team.details.TeamPatchDto;
+import com.poketeambuilder.dtos.front.team.details.TeamUpdateDto;
 import com.poketeambuilder.dtos.front.team.roster.TeamPokemonCreateDto;
 
 import com.poketeambuilder.entities.AppUser;
 import com.poketeambuilder.entities.Team;
+import com.poketeambuilder.entities.TeamPokemon;
 
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
+import com.poketeambuilder.infrastructure.exceptions.StaleResourceException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
 import com.poketeambuilder.infrastructure.exceptions.IllegalTeamCompositionException;
 
@@ -77,6 +80,7 @@ class TeamCommandServiceTest {
     private static final int STATIC_ABILITY = 9;
     private static final int THUNDERBOLT = 85;
     private static final String OLD_SLUG = "00000000-0000-4000-8000-000000000000";
+    private static final long CURRENT_VERSION = 3L;
 
     @Mock private TeamMapper teamMapper;
     @Mock private TeamPokemonMapper teamPokemonMapper;
@@ -305,7 +309,7 @@ class TeamCommandServiceTest {
     @DisplayName("Rotating the share link gives the team a new slug")
     void ownerCanRotateTheShareLink() {
         Team team = team(owner, false);
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
 
         teamCommandService.rotateShareSlug(OWNER_ID, TEAM_ID);
 
@@ -317,7 +321,7 @@ class TeamCommandServiceTest {
     @DisplayName("Only the owner can rotate a share link, and anyone else gets the usual 404")
     void strangersCannotRotateTheShareLink() {
         Team team = team(owner, false);
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
 
         assertThatThrownBy(() -> teamCommandService.rotateShareSlug(STRANGER_ID, TEAM_ID))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -329,7 +333,7 @@ class TeamCommandServiceTest {
     @DisplayName("Making a public team private retires the slug that was on show in the public listing")
     void goingPrivateRotatesTheSlug() {
         Team team = team(owner, true);
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
 
         teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch(false));
 
@@ -341,7 +345,7 @@ class TeamCommandServiceTest {
     @DisplayName("Making a private team public keeps its share link working")
     void goingPublicKeepsTheSlug() {
         Team team = team(owner, false);
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
 
         teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch(true));
 
@@ -352,11 +356,68 @@ class TeamCommandServiceTest {
     @DisplayName("A patch that leaves a private team private keeps its share link working")
     void stayingPrivateKeepsTheSlug() {
         Team team = team(owner, false);
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
 
         teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch(false));
 
         assertThat(team.getSlug()).isEqualTo(OLD_SLUG);
+    }
+
+    // --- optimistic locking -------------------------------------------------------------------
+
+    @Test
+    @DisplayName("A builder draft saved from an outdated copy can't flip visibility back")
+    void staleFullUpdateIsRefusedBeforeAnythingIsWritten() {
+        Team team = team(owner, false);
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
+
+        TeamUpdateDto dto = updateTeam(true, CURRENT_VERSION - 1);
+
+        assertThatThrownBy(() -> teamCommandService.updateTeam(OWNER_ID, TEAM_ID, dto))
+                .isInstanceOf(StaleResourceException.class);
+
+        assertThat(team.getIsPublic()).isFalse();
+        verify(teamPokemonRepository, never()).deleteByTeam(any());
+        verify(teamMapper, never()).updateEntity(any(TeamUpdateDto.class), any(Team.class));
+    }
+
+    @Test
+    @DisplayName("A visibility toggle from an outdated copy is refused")
+    void stalePatchIsRefused() {
+        Team team = team(owner, false);
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
+
+        TeamPatchDto dto = patch(true);
+        dto.setVersion(CURRENT_VERSION - 1);
+
+        assertThatThrownBy(() -> teamCommandService.patchTeam(OWNER_ID, TEAM_ID, dto))
+                .isInstanceOf(StaleResourceException.class);
+
+        assertThat(team.getIsPublic()).isFalse();
+    }
+
+    @Test
+    @DisplayName("A current version goes through, and a roster-only edit still touches the row so its version moves")
+    void currentVersionIsAcceptedAndTheRowIsTouched() {
+        Team team = team(owner, false);
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
+        stubLegalRoster();
+
+        teamCommandService.updateTeam(OWNER_ID, TEAM_ID, updateTeam(null, CURRENT_VERSION));
+
+        assertThat(team.getUpdatedAt()).isNotNull();
+        verify(teamRepository).save(team);
+    }
+
+    @Test
+    @DisplayName("Clients that send no version are still served, unchecked")
+    void missingVersionSkipsTheCheck() {
+        Team team = team(owner, true);
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
+
+        teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch(false));
+
+        assertThat(team.getIsPublic()).isFalse();
     }
 
     // --- helpers ---------------------------------------------------------------------------
@@ -367,6 +428,22 @@ class TeamCommandServiceTest {
         return dto;
     }
 
+
+    private TeamUpdateDto updateTeam(Boolean isPublic, Long version) {
+        TeamUpdateDto dto = new TeamUpdateDto();
+        ReflectionTestUtils.setField(dto, "name", "Kanto");
+        ReflectionTestUtils.setField(dto, "isPublic", isPublic);
+        ReflectionTestUtils.setField(dto, "pokemon", createTeam().getPokemon());
+        ReflectionTestUtils.setField(dto, "version", version);
+        return dto;
+    }
+
+    private void stubLegalRoster() {
+        when(pokemonAbilityRepository.existsByIdPokemonIdAndIdAbilityId(PIKACHU, STATIC_ABILITY)).thenReturn(true);
+        when(pokemonMoveRepository.findLearnableMoveIds(anyInt(), any())).thenReturn(List.of(THUNDERBOLT));
+        when(teamPokemonMapper.toEntity(any(TeamPokemonCreateDto.class))).thenAnswer(call -> TeamPokemon.builder().build());
+        when(teamPokemonRepository.save(any(TeamPokemon.class))).thenAnswer(call -> call.getArgument(0));
+    }
 
     private AppUser user(long id, String username) {
         return AppUser.builder()
@@ -387,6 +464,7 @@ class TeamCommandServiceTest {
                 .isPublic(isPublic)
                 .slug(OLD_SLUG)
                 .likeCount(0)
+                .version(CURRENT_VERSION)
                 .build();
     }
 

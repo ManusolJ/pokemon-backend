@@ -5,6 +5,10 @@ import org.junit.jupiter.api.DisplayName;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Instant;
+
+import com.poketeambuilder.entities.Team;
+
 import jakarta.persistence.EntityManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,12 +181,42 @@ class SchemaConstraintsIntegrationTest extends PostgresTestBase {
         assertThatCode(() -> execute("DELETE FROM team WHERE id = 1")).doesNotThrowAnyException();
     }
 
+    // --- team version -----------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("Editing a team through JPA moves its version by one")
+    void editingATeamMovesItsVersion() {
+        givenATeamOwnedByAshAndAFan();
+        Team team = em.find(Team.class, 1L);
+        long before = team.getVersion();
+
+        team.setUpdatedAt(Instant.now());
+        em.flush();
+
+        assertThat(teamVersion()).isEqualTo(before + 1);
+    }
+
+    @Test
+    @DisplayName("Likes don't move a team's version, so they never make an open builder draft stale")
+    void likesLeaveTheTeamVersionAlone() {
+        givenATeamOwnedByAshAndAFan();
+        long before = teamVersion();
+
+        execute("INSERT INTO team_like (user_id, team_id) VALUES (2, 1)");
+
+        assertThat(teamVersion()).isEqualTo(before);
+    }
+
     // --- fixtures ------------------------------------------------------------------------------
 
     private void givenATeamOwnedByAshAndAFan() {
         execute("INSERT INTO app_user (id, username, email, password_hash) VALUES (1, 'ash', 'ash@pallet.test', 'hash')");
         execute("INSERT INTO app_user (id, username, email, password_hash) VALUES (2, 'misty', 'misty@cerulean.test', 'hash')");
         execute("INSERT INTO team (id, user_id, name, is_public) VALUES (1, 1, 'Kanto', true)");
+    }
+
+    private long teamVersion() {
+        return count("SELECT version FROM team WHERE id = 1");
     }
 
     private long likeCount() {

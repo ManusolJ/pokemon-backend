@@ -17,4 +17,10 @@ public class TeamPatchDto {
     private String name;
 
     private Boolean isPublic;
+
+    /**
+     * The {@code version} the client last read. A stale value is refused with 409. Optional only so
+     * clients deployed before optimistic locking keep working; make it required once they're gone.
+     */
+    private Long version;
 }

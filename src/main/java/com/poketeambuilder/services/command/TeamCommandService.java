@@ -1,10 +1,13 @@
 package com.poketeambuilder.services.command;
 
+import java.time.Instant;
+
 import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
+import com.poketeambuilder.infrastructure.exceptions.StaleResourceException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
 import com.poketeambuilder.infrastructure.exceptions.IllegalTeamCompositionException;
 
@@ -104,11 +107,20 @@ public class TeamCommandService {
         return savedTeam.getId();
     }
 
-    /** Full-replacement update. Wipes the roster, re-applies scalar fields, rebuilds the roster. */
+    /**
+     * Full-replacement update. Wipes the roster, re-applies scalar fields, rebuilds the roster.
+     *
+     * <p>The team row is locked for the whole transaction and the client's version is checked
+     * under that lock, so a draft built from an older copy can't overwrite newer edits. The
+     * timestamp is touched explicitly: a roster-only edit leaves the team's own columns alone,
+     * and without it the row would not be updated, its version would not move and
+     * {@code updatedAt} would not reflect the edit.</p>
+     */
     @Transactional
     public Long updateTeam(@NotNull Long userId, @NotNull Long teamId, @Valid @NotNull TeamUpdateDto dto) {
-        Team team = findTeamOrThrow(teamId);
+        Team team = findTeamForUpdateOrThrow(teamId);
         validateOwnership(team, userId);
+        assertCurrentVersion(team, dto.getVersion());
 
         boolean wasPublic = Boolean.TRUE.equals(team.getIsPublic());
 
@@ -116,6 +128,7 @@ public class TeamCommandService {
 
         teamMapper.updateEntity(dto, team);
         rotateSlugIfMadePrivate(team, wasPublic);
+        team.setUpdatedAt(Instant.now());
         Team savedTeam = teamRepository.save(team);
 
         buildAndSavePokemon(savedTeam, dto.getPokemon());
@@ -126,8 +139,9 @@ public class TeamCommandService {
     /** Partial update of the team's scalar fields. Does not touch the roster. */
     @Transactional
     public Long patchTeam(@NotNull Long userId, @NotNull Long teamId, @Valid @NotNull TeamPatchDto dto) {
-        Team team = findTeamOrThrow(teamId);
+        Team team = findTeamForUpdateOrThrow(teamId);
         validateOwnership(team, userId);
+        assertCurrentVersion(team, dto.getVersion());
 
         if (dto.getName() != null && !dto.getName().isBlank()) {
             team.setName(dto.getName());
@@ -145,7 +159,7 @@ public class TeamCommandService {
     /** Owner-only. Replaces the team's share slug, so every link handed out so far stops working. */
     @Transactional
     public Long rotateShareSlug(@NotNull Long userId, @NotNull Long teamId) {
-        Team team = findTeamOrThrow(teamId);
+        Team team = findTeamForUpdateOrThrow(teamId);
         validateOwnership(team, userId);
 
         team.setSlug(newShareSlug());
@@ -333,6 +347,17 @@ public class TeamCommandService {
         }
     }
 
+    /**
+     * Refuses a write based on an outdated copy. A {@code null} expectation skips the check, for
+     * clients that predate versioning.
+     */
+    private void assertCurrentVersion(Team team, Long expectedVersion) {
+        if (expectedVersion != null && !expectedVersion.equals(team.getVersion())) {
+            throw new StaleResourceException(
+                    "This team was changed somewhere else since you opened it. Reload it and apply your changes again.");
+        }
+    }
+
     private boolean isUserAdmin(AppUser user) {
         return UserRole.ADMIN.equals(user.getRole());
     }
@@ -341,6 +366,12 @@ public class TeamCommandService {
         return userRepository.findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         String.format("User with id '%s' not found", userId)));
+    }
+
+    private Team findTeamForUpdateOrThrow(Long teamId) {
+        return teamRepository.findByIdForUpdate(teamId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        String.format("Team with id '%s' not found", teamId)));
     }
 
     private Team findTeamOrThrow(Long teamId) {

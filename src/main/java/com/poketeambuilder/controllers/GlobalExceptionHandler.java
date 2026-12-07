@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,7 @@ import com.poketeambuilder.infrastructure.exceptions.InvalidOperationException;
 import com.poketeambuilder.infrastructure.exceptions.PokeApiRateLimitException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
+import com.poketeambuilder.infrastructure.exceptions.StaleResourceException;
 import com.poketeambuilder.infrastructure.exceptions.IllegalTeamCompositionException;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -151,6 +153,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidOperationException.class)
     public ResponseEntity<ErrorResponseDto> handleInvalidOperation(InvalidOperationException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(StaleResourceException.class)
+    public ResponseEntity<ErrorResponseDto> handleStaleResource(StaleResourceException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    /** Backstop for a version clash detected at flush time rather than by an explicit check. */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponseDto> handleOptimisticLock(ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+        log.debug("Optimistic lock failure at {}: {}", request.getRequestURI(), ex.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, "This item was changed somewhere else. Reload it and try again.", request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
