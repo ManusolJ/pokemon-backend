@@ -16,12 +16,16 @@ import org.springframework.data.domain.PageRequest;
  */
 public final class SortWhitelist {
 
+    private static final String TIEBREAKER = "id";
+
     private SortWhitelist() {
     }
 
     /**
-     * Drops every sort order whose property isn't in {@code allowed}. Falls back to
-     * {@code fallback} when nothing survives, so paging stays deterministic.
+     * Drops every sort order whose property isn't in {@code allowed}, falling back to
+     * {@code fallback} when nothing survives. {@code id} descending is appended as the last key,
+     * so teams that tie (most have 0 likes) list newest first and never repeat or vanish
+     * between pages.
      */
     public static Pageable restrict(Pageable pageable, Set<String> allowed, Sort fallback) {
         if (pageable.isUnpaged()) {
@@ -34,6 +38,7 @@ public final class SortWhitelist {
 
         Sort sort = kept.isEmpty() ? fallback : Sort.by(kept);
 
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        return SortRules.withTiebreakers(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort),
+                List.of(Sort.Order.desc(TIEBREAKER)));
     }
 }
