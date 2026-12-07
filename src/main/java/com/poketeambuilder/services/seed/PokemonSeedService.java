@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.List;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 
@@ -100,13 +101,19 @@ public class PokemonSeedService {
     public SeedResultDto seed() {
         FetchResult fetched = fetchAll();
 
-        PersistResult forms = transactionTemplate.execute(status -> persistForms(fetched.apiDtos(), fetched.errors()));
+        FormsResult forms = transactionTemplate.execute(status -> persistForms(fetched.apiDtos(), fetched.errors()));
         log.info("Seeded {} pokemon ({} errors so far)", forms.saved(), forms.errors());
 
-        PersistResult abilities = transactionTemplate.execute(status -> persistAbilities(fetched.apiDtos(), forms.errors()));
+        // Only forms that were fetched and saved get their slots and learnsets rebuilt. Every
+        // other form keeps the rows it already has, rather than losing them to a failed fetch.
+        List<PokemonApiDto> savedDtos = fetched.apiDtos().stream()
+                .filter(dto -> forms.savedIds().contains(dto.id()))
+                .toList();
+
+        PersistResult abilities = transactionTemplate.execute(status -> persistAbilities(savedDtos, forms.errors()));
         log.info("Seeded {} pokemon-ability entries ({} errors so far)", abilities.saved(), abilities.errors());
 
-        PersistResult moves = transactionTemplate.execute(status -> persistMoves(fetched.apiDtos(), abilities.errors()));
+        PersistResult moves = transactionTemplate.execute(status -> persistMoves(savedDtos, abilities.errors()));
         log.info("Seeded {} pokemon-move entries ({} errors total)", moves.saved(), moves.errors());
 
         return SeedResultDto.of(forms.saved() + abilities.saved() + moves.saved(), moves.errors());
@@ -133,7 +140,7 @@ public class PokemonSeedService {
         return new FetchResult(pokemonDtos, errors);
     }
 
-    private PersistResult persistForms(List<PokemonApiDto> pokemonDtos, int initialErrors) {
+    private FormsResult persistForms(List<PokemonApiDto> pokemonDtos, int initialErrors) {
         List<Pokemon> entities = new ArrayList<>();
         int errors = initialErrors;
 
@@ -151,7 +158,12 @@ public class PokemonSeedService {
 
         pokemonRepository.saveAllAndFlush(entities);
 
-        return new PersistResult(entities.size(), errors);
+        Set<Integer> savedIds = new HashSet<>();
+        for (Pokemon pokemon : entities) {
+            savedIds.add(pokemon.getId());
+        }
+
+        return new FormsResult(entities.size(), errors, savedIds);
     }
 
     private void setSpecies(Pokemon pokemon, PokemonApiDto dto) {
@@ -179,89 +191,104 @@ public class PokemonSeedService {
     }
 
     /**
-     * Rebuilds {@code pokemon_ability} from scratch, so slots PokeAPI has since dropped don't
-     * linger. The delete runs in the same transaction as the refill: readers keep seeing the
-     * previous rows until the new set commits, and a failure rolls back to them instead of
-     * leaving the table empty. Skipped outright when nothing was fetched.
+     * Rebuilds {@code pokemon_ability} for the forms in {@code pokemonDtos}, so slots PokeAPI has
+     * since dropped don't linger. Only those forms' rows are deleted: a form whose fetch failed,
+     * or whose ability list could not be mapped in full, keeps the slots it already had. A full
+     * wipe would leave it with none, and every team using it would then fail the legality check.
+     * The delete shares the refill's transaction, so readers keep the previous rows until the new
+     * set commits and a failure rolls back to them.
      */
     private PersistResult persistAbilities(List<PokemonApiDto> pokemonDtos, int initialErrors) {
-        if (pokemonDtos.isEmpty()) {
-            return new PersistResult(0, initialErrors);
-        }
-
         List<PokemonAbility> entries = new ArrayList<>();
+        Set<Integer> rebuiltIds = new HashSet<>();
         int errors = initialErrors;
-
-        pokemonAbilityRepository.deleteAllInBatch();
 
         for (PokemonApiDto dto : pokemonDtos) {
             if (dto.abilities() == null) {
                 errors++;
-                log.error("Pokemon '{}' has null abilities list; skipping", dto.name());
+                log.error("Pokemon '{}' has null abilities list; keeping its stored abilities", dto.name());
                 continue;
             }
 
             Pokemon pokemon = pokemonRepository.getReferenceById(dto.id());
+            List<PokemonAbility> forPokemon = new ArrayList<>();
+            boolean complete = true;
 
             for (PokemonAbilityApiDto abilityDto : dto.abilities()) {
                 try {
                     Integer abilityId = abilityDto.ability().extractId();
                     Ability ability = abilityRepository.getReferenceById(abilityId);
 
-                    entries.add(PokemonAbility.builder()
+                    forPokemon.add(PokemonAbility.builder()
                             .pokemon(pokemon)
                             .ability(ability)
                             .slot(abilityDto.slot())
                             .isHidden(abilityDto.isHidden())
                             .build());
                 } catch (Exception e) {
-                    errors++;
+                    complete = false;
                     log.error("Failed to map ability for pokemon {}: {}", dto.name(), abilityDto, e);
                 }
             }
+
+            if (!complete) {
+                errors++;
+                log.error("Keeping the stored abilities of pokemon '{}': its new list is incomplete", dto.name());
+                continue;
+            }
+
+            rebuiltIds.add(dto.id());
+            entries.addAll(forPokemon);
         }
 
+        if (rebuiltIds.isEmpty()) {
+            return new PersistResult(0, errors);
+        }
+
+        pokemonAbilityRepository.deleteByPokemonIdIn(rebuiltIds);
         pokemonAbilityRepository.saveAll(entries);
 
         return new PersistResult(entries.size(), errors);
     }
 
-    /** Rebuilds {@code pokemon_move} the same way {@link #persistAbilities} rebuilds ability slots. */
+    /**
+     * Rebuilds {@code pokemon_move} for the forms in {@code pokemonDtos}, the same way
+     * {@link #persistAbilities} rebuilds ability slots. Moves skipped on purpose (non-canon ids,
+     * moves not seeded) don't count as a failure; a move that fails to map keeps the form's
+     * stored learnset.
+     */
     private PersistResult persistMoves(List<PokemonApiDto> pokemonDtos, int initialErrors) {
-        if (pokemonDtos.isEmpty()) {
-            return new PersistResult(0, initialErrors);
-        }
-
         List<PokemonMove> entries = new ArrayList<>();
+        Set<Integer> rebuiltIds = new HashSet<>();
         int errors = initialErrors;
-
-        pokemonMoveRepository.deleteAllInBatch();
 
         Set<Integer> seededMoveIds = Set.copyOf(moveRepository.findAllIds());
 
         for (PokemonApiDto dto : pokemonDtos) {
             if (dto.moves() == null) {
                 errors++;
-                log.error("Pokemon '{}' has null moves list; skipping", dto.name());
+                log.error("Pokemon '{}' has null moves list; keeping its stored learnset", dto.name());
                 continue;
             }
 
             Pokemon pokemon = pokemonRepository.getReferenceById(dto.id());
+            List<PokemonMove> forPokemon = new ArrayList<>();
+            boolean complete = true;
 
             for (PokemonMoveApiDto moveDto : dto.moves()) {
-                Integer moveId = moveDto.move().extractId();
-
-                if (moveId == null || moveId > NON_CANON_MOVE_ID_THRESHOLD) {
-                    continue;
-                }
-
-                if (!seededMoveIds.contains(moveId)) {
-                    log.debug("Skipping move {} for pokemon {}: not in seeded move set",
-                            moveDto.move().name(), dto.name());
-                    continue;
-                }
-
                 try {
+                    Integer moveId = moveDto.move().extractId();
+
+                    if (moveId == null || moveId > NON_CANON_MOVE_ID_THRESHOLD) {
+                        continue;
+                    }
+
+                    if (!seededMoveIds.contains(moveId)) {
+                        log.debug("Skipping move {} for pokemon {}: not in seeded move set",
+                                moveDto.move().name(), dto.name());
+                        continue;
+                    }
+
                     Move move = moveRepository.getReferenceById(moveId);
 
                     Map<String, VersionGroupDetail> latestByMethod = getLatestByMethod(moveDto);
@@ -269,7 +296,7 @@ public class PokemonSeedService {
                     for (VersionGroupDetail detail : latestByMethod.values()) {
                         String learnMethod = detail.moveLearnMethod().name();
 
-                        entries.add(PokemonMove.builder()
+                        forPokemon.add(PokemonMove.builder()
                                 .id(new PokemonMoveId(dto.id(), moveId, learnMethod))
                                 .pokemon(pokemon)
                                 .move(move)
@@ -277,12 +304,26 @@ public class PokemonSeedService {
                                 .build());
                     }
                 } catch (Exception e) {
-                    errors++;
-                    log.error("Failed to map move for pokemon {}: {}", dto.name(), moveDto.move().name(), e);
+                    complete = false;
+                    log.error("Failed to map move for pokemon {}: {}", dto.name(), moveDto.move(), e);
                 }
             }
+
+            if (!complete) {
+                errors++;
+                log.error("Keeping the stored learnset of pokemon '{}': its new list is incomplete", dto.name());
+                continue;
+            }
+
+            rebuiltIds.add(dto.id());
+            entries.addAll(forPokemon);
         }
 
+        if (rebuiltIds.isEmpty()) {
+            return new PersistResult(0, errors);
+        }
+
+        pokemonMoveRepository.deleteByPokemonIdIn(rebuiltIds);
         pokemonMoveRepository.saveAll(entries);
 
         return new PersistResult(entries.size(), errors);
@@ -323,4 +364,6 @@ public class PokemonSeedService {
     private record FetchResult(List<PokemonApiDto> apiDtos, int errors) {}
 
     private record PersistResult(int saved, int errors) {}
+
+    private record FormsResult(int saved, int errors, Set<Integer> savedIds) {}
 }

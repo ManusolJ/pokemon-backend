@@ -135,7 +135,7 @@ public class SpeciesQueryService extends AbstractQueryService<PokemonSpecies, In
     public Page<PokemonSpeciesSummaryDto> filterSummaries(@Valid @NotNull PokemonFilterDto filter, @NotNull Pageable pageable) {
         Specification<PokemonSpecies> spec = buildSpecification(filter);
 
-        Page<PokemonSpecies> page = speciesRepository.findAll(spec, pageable);
+        Page<PokemonSpecies> page = speciesRepository.findAll(spec, stablePageable(pageable));
 
         List<PokemonSpecies> speciesList = page.getContent();
         if (speciesList.isEmpty()) {

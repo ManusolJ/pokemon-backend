@@ -1,5 +1,7 @@
 package com.poketeambuilder.services.query;
 
+import java.util.List;
+
 import com.poketeambuilder.entities.Move;
 import com.poketeambuilder.entities.PokemonMove;
 
@@ -18,11 +20,13 @@ import com.poketeambuilder.repositories.PokemonMoveRepository;
 
 import com.poketeambuilder.utils.enums.MoveCategory;
 import com.poketeambuilder.utils.enums.SearchOperation;
+import com.poketeambuilder.utils.pagination.SortRules;
 import com.poketeambuilder.utils.specification.SpecificationBuilder;
 
 import org.springframework.cache.CacheManager;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -99,7 +103,13 @@ public class MoveQueryService extends AbstractQueryService<Move, Integer, MoveFi
 
     /** Pages the move list scoped to the given Pokemon, with learn-method + level metadata. */
     public Page<MoveEmbedDto> filterEmbeds(@NotNull Integer pokemonId, @NotNull Pageable pageable) {
-        return pokemonMoveRepository.findByIdPokemonId(pokemonId, pageable)
+        SortRules.requireKnownProperties(pageable, PokemonMove.class);
+
+        // A move is listed once per learn method, so the move id alone doesn't break ties.
+        Pageable stable = SortRules.withTiebreakers(pageable,
+                List.of(Sort.Order.asc("id.moveId"), Sort.Order.asc("id.learnMethod")));
+
+        return pokemonMoveRepository.findByIdPokemonId(pokemonId, stable)
                 .map(pokemonMoveMapper::toEmbedDto);
     }
 

@@ -69,7 +69,7 @@ public class TypeSeedService {
 
     public SeedResultDto seed() {
         FetchResult fetched = fetchAll();
-        PersistResult persisted = transactionTemplate.execute(status -> persist(fetched.apiDtos()));
+        PersistResult persisted = transactionTemplate.execute(status -> persist(fetched.apiDtos(), fetched.errors()));
 
         log.info("Seeded {} types and {} effectiveness entries ({} fetch errors)",
                 persisted.typesSaved(), persisted.effectivenessSaved(), fetched.errors());
@@ -100,9 +100,16 @@ public class TypeSeedService {
         return new FetchResult(apiDtos, errors);
     }
 
-    private PersistResult persist(List<TypeApiDto> apiDtos) {
+    private PersistResult persist(List<TypeApiDto> apiDtos, int fetchErrors) {
         List<Type> entities = apiDtos.stream().map(typeMapper::toEntity).toList();
         typeRepository.saveAllAndFlush(entities);
+
+        if (fetchErrors > 0) {
+            // The matrix is built from the fetched types only: a missing type would lose every
+            // row it attacks or defends in, and the type chart and team coverage would go wrong.
+            log.error("Keeping the stored type effectiveness matrix: {} type(s) failed to fetch", fetchErrors);
+            return new PersistResult(entities.size(), 0);
+        }
 
         int effectivenessCount = seedTypeEffectiveness(apiDtos);
 
@@ -110,7 +117,8 @@ public class TypeSeedService {
     }
 
     /**
-     * Rebuilds the effectiveness matrix in full. The {@code type} rows survive: {@code pokemon}
+     * Rebuilds the effectiveness matrix in full, and only after every type was fetched (see
+     * {@link #persist}). The {@code type} rows survive: {@code pokemon}
      * and {@code team_pokemon} both reference them. The delete shares the refill's transaction,
      * so readers never see an empty matrix and a failure leaves the previous one in place.
      */

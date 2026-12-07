@@ -9,10 +9,14 @@ import com.poketeambuilder.repositories.BaseRepository;
 
 import com.poketeambuilder.mappers.common.ReadMapper;
 
+import com.poketeambuilder.utils.pagination.SortRules;
+
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -20,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+
+import org.springframework.core.GenericTypeResolver;
+import org.springframework.util.ClassUtils;
 
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -51,6 +58,8 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
     private static final String ID_FIELD = "id";
 
     private final CacheManager cacheManager;
+
+    private volatile Class<?> entityType;
 
     /** Cache region used for {@link #findById(Object)} results, or {@code null} to skip caching. */
     protected abstract String getCacheName();
@@ -86,7 +95,7 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
         Specification<E> combined = withFetches(buildSpecification(filter));
 
         return getRepository()
-                .findAll(combined, pageable)
+                .findAll(combined, stablePageable(pageable))
                 .map(getMapper()::toReadDto);
     }
 
@@ -99,8 +108,33 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
         Specification<E> combined = withFetches(buildSpecification(filter));
 
         return getRepository()
-                .findAll(combined, pageable)
+                .findAll(combined, stablePageable(pageable))
                 .map(mapper::apply);
+    }
+
+    /**
+     * The client's page request, checked and made deterministic: an unknown sort property fails
+     * with a 400 instead of a 500, and {@link #tiebreakers()} are appended so rows that tie on
+     * every requested key keep one order across pages. Every paged read of {@link E} goes
+     * through this.
+     */
+    protected Pageable stablePageable(Pageable pageable) {
+        SortRules.requireKnownProperties(pageable, entityType());
+        return SortRules.withTiebreakers(pageable, tiebreakers());
+    }
+
+    /** Unique sort keys appended to every page request. Override for composite ids. */
+    protected List<Sort.Order> tiebreakers() {
+        return List.of(Sort.Order.asc(ID_FIELD));
+    }
+
+    private Class<?> entityType() {
+        if (entityType == null) {
+            Class<?>[] arguments = GenericTypeResolver.resolveTypeArguments(
+                    ClassUtils.getUserClass(getClass()), AbstractQueryService.class);
+            entityType = arguments[0];
+        }
+        return entityType;
     }
 
     @Override

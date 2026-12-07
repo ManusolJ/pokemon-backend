@@ -1,5 +1,7 @@
 package com.poketeambuilder.services.query;
 
+import java.util.List;
+
 import com.poketeambuilder.entities.TypeEffectiveness;
 import com.poketeambuilder.entities.compositeIDs.TypeEffectivenessId;
 
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import org.springframework.cache.CacheManager;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import org.springframework.validation.annotation.Validated;
@@ -61,6 +64,11 @@ public class TypeEffectivenessQueryService extends AbstractQueryService<TypeEffe
     @Override
     protected ReadMapper<TypeEffectiveness, TypeEffectivenessReadDto> getMapper() {
         return typeEffectivenessMapper;
+    }
+
+    @Override
+    protected List<Sort.Order> tiebreakers() {
+        return List.of(Sort.Order.asc("id.attackingTypeId"), Sort.Order.asc("id.defendingTypeId"));
     }
 
     @Override

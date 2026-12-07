@@ -15,6 +15,7 @@ import com.poketeambuilder.dtos.front.admin.user.AdminUserUpdateDto;
 import com.poketeambuilder.dtos.front.admin.user.BatchUserActionResultDto;
 
 import com.poketeambuilder.infrastructure.exceptions.BadPasswordException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
 import com.poketeambuilder.infrastructure.exceptions.InvalidOperationException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
@@ -28,6 +29,7 @@ import com.poketeambuilder.services.auth.RefreshTokenService;
 
 import com.poketeambuilder.utils.enums.AuditAction;
 import com.poketeambuilder.utils.enums.UserRole;
+import com.poketeambuilder.utils.identity.UsernameRules;
 import com.poketeambuilder.utils.identity.IdentifierNormalizer;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -84,6 +86,7 @@ public class UserCommandService {
         assertCurrentPassword(dto.getCurrentPassword(), user);
 
         validateEmailUniqueness(dto.getNewEmail(), user);
+        validateUsernameFormat(dto.getNewUsername(), user);
         validateUsernameUniqueness(dto.getNewUsername(), user);
 
         String oldEmail = user.getEmail();
@@ -149,6 +152,7 @@ public class UserCommandService {
         AppUser user = findUserOrThrow(userId);
 
         validateEmailUniqueness(dto.getNewEmail(), user);
+        validateUsernameFormat(dto.getNewUsername(), user);
         validateUsernameUniqueness(dto.getNewUsername(), user);
 
         if (demotesAdmin(user, dto) || disablesUser(dto)) {
@@ -401,6 +405,19 @@ public class UserCommandService {
      * A change to the user's own name in a different case ({@code ash} to {@code Ash}) is not a
      * clash with themselves; any other match against an active row is.
      */
+    /**
+     * Applies {@link UsernameRules} to a new username only. Both clients send the current
+     * username back with every profile save, so a user registered before the rule must still be
+     * able to change their email without having to pick a new name.
+     */
+    private void validateUsernameFormat(String newUsername, AppUser currentUser) {
+        if (newUsername != null
+                && !newUsername.equals(currentUser.getUsername())
+                && !UsernameRules.isAllowed(newUsername)) {
+            throw new InvalidInputException(UsernameRules.MESSAGE);
+        }
+    }
+
     private void validateUsernameUniqueness(String newUsername, AppUser currentUser) {
         if (newUsername != null
                 && !newUsername.equalsIgnoreCase(currentUser.getUsername())
