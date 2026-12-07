@@ -1,9 +1,13 @@
 package com.poketeambuilder.repositories;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Modifying;
 
 import com.poketeambuilder.entities.PokemonSpecies;
+
+import com.poketeambuilder.repositories.projections.CatalogEntryProjection;
 
 /** CRUD + specification queries for {@link PokemonSpecies}. */
 public interface SpeciesRepository extends BaseRepository<PokemonSpecies, Integer> {
@@ -16,4 +20,8 @@ public interface SpeciesRepository extends BaseRepository<PokemonSpecies, Intege
     @Modifying
     @Query("UPDATE PokemonSpecies s SET s.previousEvolution = null")
     void clearPreviousEvolutions();
+
+    /** Id and slug of every species, by id. Backs the catalog index the sitemap is built from. */
+    @Query("SELECT s.id AS id, s.name AS name FROM PokemonSpecies s ORDER BY s.id")
+    List<CatalogEntryProjection> findCatalogEntries();
 }

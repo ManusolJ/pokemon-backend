@@ -7,6 +7,8 @@ import com.poketeambuilder.dtos.front.move.MoveSummaryDto;
 
 import com.poketeambuilder.services.query.MoveQueryService;
 
+import com.poketeambuilder.utils.http.CatalogCacheControl;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort.Direction;
@@ -58,6 +60,13 @@ public class MoveController {
     public ResponseEntity<MoveReadDto> getMoveById(@Valid @RequestBody MoveFilterDto filter) {
         MoveReadDto move = moveQueryService.findById(filter.getId());
         return ResponseEntity.ok(move);
+    }
+
+    /** Single move by its PokéAPI slug, e.g. {@code swords-dance}. Cacheable for an hour. */
+    @GetMapping("/name/{name}")
+    public ResponseEntity<MoveReadDto> getMoveByName(@PathVariable String name) {
+        MoveReadDto move = moveQueryService.findByName(name);
+        return ResponseEntity.ok().cacheControl(CatalogCacheControl.publicCatalog()).body(move);
     }
 
     /** Count of moves matching the filter. */

@@ -1,6 +1,7 @@
 package com.poketeambuilder.repositories;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Collection;
 
 import org.springframework.data.jpa.repository.Query;
@@ -23,4 +24,12 @@ public interface PokemonRepository extends BaseRepository<Pokemon, Integer> {
               AND p.isDefaultForm = true
             """)
     List<Pokemon> findDefaultFormsBySpeciesIdIn(@Param("speciesIds") Collection<Integer> speciesIds);
+
+    /**
+     * Id of the default form of the species with this PokéAPI slug. Pokédex page URLs name the
+     * species ({@code deoxys}), which is not always the default form's own name
+     * ({@code deoxys-normal}).
+     */
+    @Query("SELECT p.id FROM Pokemon p WHERE p.species.name = :speciesName AND p.isDefaultForm = true")
+    Optional<Integer> findDefaultFormIdBySpeciesName(@Param("speciesName") String speciesName);
 }

@@ -1,6 +1,8 @@
 package com.poketeambuilder.configuration;
 
 import com.poketeambuilder.controllers.AdminController;
+import com.poketeambuilder.controllers.MoveController;
+import com.poketeambuilder.controllers.CatalogController;
 import com.poketeambuilder.controllers.PokemonController;
 import com.poketeambuilder.controllers.TeamController;
 import com.poketeambuilder.controllers.UserController;
@@ -18,6 +20,8 @@ import com.poketeambuilder.services.command.TeamCommandService;
 import com.poketeambuilder.services.command.UserCommandService;
 import com.poketeambuilder.services.query.AuditLogQueryService;
 import com.poketeambuilder.services.query.UsageStatsQueryService;
+import com.poketeambuilder.services.query.MoveQueryService;
+import com.poketeambuilder.services.query.CatalogIndexQueryService;
 import com.poketeambuilder.services.query.PokemonQueryService;
 import com.poketeambuilder.services.query.SeedLogQueryService;
 import com.poketeambuilder.services.query.TeamQueryService;
@@ -54,6 +58,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -68,6 +73,8 @@ import static org.mockito.Mockito.when;
     UserController.class,
     AdminController.class,
     PokemonController.class,
+    MoveController.class,
+    CatalogController.class,
 })
 @Import({
     JwtService.class,
@@ -96,6 +103,8 @@ class SecurityRulesTest {
     @MockitoBean private SeedLogCommandService seedLogCommandService;
     @MockitoBean private AuditLogQueryService auditLogQueryService;
     @MockitoBean private UsageStatsQueryService usageStatsQueryService;
+    @MockitoBean private MoveQueryService moveQueryService;
+    @MockitoBean private CatalogIndexQueryService catalogIndexQueryService;
 
     @BeforeEach
     void stubSeedTrigger() {
@@ -114,6 +123,16 @@ class SecurityRulesTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(EMPTY_FILTER))
                         .andExpect(status().isOk());
+            }
+        }
+
+        @Test
+        @DisplayName("Catalog reads by slug and the page index are open GETs that browsers and Cloudflare may cache")
+        void catalogGetsAreOpenAndCacheable() throws Exception {
+            for (String path : new String[] { "/api/pokemon/species/garchomp", "/api/moves/name/swords-dance", "/api/catalog/index" }) {
+                mockMvc.perform(get(path))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string("Cache-Control", "max-age=3600, public"));
             }
         }
 

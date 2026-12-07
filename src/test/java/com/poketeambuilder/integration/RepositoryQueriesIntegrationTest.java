@@ -6,7 +6,10 @@ import java.time.Instant;
 import com.poketeambuilder.entities.AppUser;
 import com.poketeambuilder.entities.SeedLog;
 
+import com.poketeambuilder.repositories.MoveRepository;
 import com.poketeambuilder.repositories.SeedLogRepository;
+import com.poketeambuilder.repositories.PokemonRepository;
+import com.poketeambuilder.repositories.SpeciesRepository;
 import com.poketeambuilder.repositories.TeamRepository;
 import com.poketeambuilder.repositories.UserRepository;
 import com.poketeambuilder.repositories.PokemonMoveRepository;
@@ -34,6 +37,9 @@ class RepositoryQueriesIntegrationTest extends PostgresTestBase {
     @Autowired private UserRepository userRepository;
     @Autowired private TeamRepository teamRepository;
     @Autowired private SeedLogRepository seedLogRepository;
+    @Autowired private MoveRepository moveRepository;
+    @Autowired private PokemonRepository pokemonRepository;
+    @Autowired private SpeciesRepository speciesRepository;
     @Autowired private PokemonMoveRepository pokemonMoveRepository;
     @Autowired private PokemonAbilityRepository pokemonAbilityRepository;
 
@@ -146,6 +152,38 @@ class RepositoryQueriesIntegrationTest extends PostgresTestBase {
         givenPikachuWithStaticAndThunderbolt();
 
         assertThat(pokemonMoveRepository.findLearnableMoveIds(25, List.of(999))).isEmpty();
+    }
+
+    // --- page lookups by slug --------------------------------------------------------------------
+
+    @Test
+    @DisplayName("A species slug resolves to its default form; other forms and unknown slugs don't")
+    void speciesSlugResolvesToTheDefaultForm() {
+        givenPikachuWithStaticAndThunderbolt();
+        native_("""
+                INSERT INTO pokemon (id, name, primary_type_id, species_id, is_default_form,
+                                     base_hp, base_atk, base_def, base_sp_atk, base_sp_def, base_speed)
+                VALUES (10080, 'pikachu-rock-star', 13, 25, false, 35, 55, 40, 50, 50, 90)
+                """);
+
+        assertThat(pokemonRepository.findDefaultFormIdBySpeciesName("pikachu")).contains(25);
+        assertThat(pokemonRepository.findDefaultFormIdBySpeciesName("raichu")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A move slug resolves to its id, and the catalog index lists species and moves by id")
+    void moveSlugAndCatalogIndex() {
+        givenPikachuWithStaticAndThunderbolt();
+
+        assertThat(moveRepository.findIdByName("thunderbolt")).contains(85);
+        assertThat(moveRepository.findIdByName("thunder-bolt")).isEmpty();
+        assertThat(speciesRepository.findCatalogEntries())
+                .singleElement()
+                .satisfies(entry -> {
+                    assertThat(entry.getId()).isEqualTo(25);
+                    assertThat(entry.getName()).isEqualTo("pikachu");
+                });
+        assertThat(moveRepository.findCatalogEntries()).extracting(entry -> entry.getName()).containsExactly("thunderbolt");
     }
 
     // --- startup reconciliation ------------------------------------------------------------------

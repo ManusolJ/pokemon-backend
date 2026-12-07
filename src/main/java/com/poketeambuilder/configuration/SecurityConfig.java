@@ -65,6 +65,11 @@ public class SecurityConfig {
 
     private static final String SHARED_TEAM_READ = "/api/teams/shared/*";
 
+    /** Cacheable catalog reads by slug, and the page index the frontend's sitemap is built from. */
+    private static final String[] PUBLIC_CATALOG_GETS = {
+            "/api/pokemon/species/*", "/api/moves/name/*", "/api/catalog/index"
+    };
+
     private final CorsProperties corsProperties;
     private final AuthEntryPoint authEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
@@ -86,6 +91,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PUBLIC_TEAM_READS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/moves/pokemon/*").permitAll()
                         .requestMatchers(HttpMethod.GET, SHARED_TEAM_READ).permitAll()
+                        .requestMatchers(HttpMethod.GET, PUBLIC_CATALOG_GETS).permitAll()
                         .requestMatchers("/api/contact").permitAll()
                         .requestMatchers(
                                 "/api-docs/**",

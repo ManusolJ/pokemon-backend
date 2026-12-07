@@ -203,6 +203,9 @@ public class SpeciesQueryService extends AbstractQueryService<PokemonSpecies, In
         if (filter.getId() != null) {
             builder.with(FIELD_ID, filter.getId(), SearchOperation.EQUAL);
         }
+        if (filter.getIds() != null) {
+            builder.with(FIELD_ID, filter.getIds(), SearchOperation.IN);
+        }
         if (filter.getName() != null && !filter.getName().isBlank()) {
             builder.with(FIELD_NAME, filter.getName(), SearchOperation.LIKE);
         }

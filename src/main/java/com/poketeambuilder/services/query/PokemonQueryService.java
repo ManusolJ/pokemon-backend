@@ -16,6 +16,8 @@ import com.poketeambuilder.dtos.front.pokemon.form.PokemonSummaryDto;
 import com.poketeambuilder.mappers.common.ReadMapper;
 import com.poketeambuilder.mappers.implementation.PokemonMapper;
 
+import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
+
 import com.poketeambuilder.repositories.BaseRepository;
 import com.poketeambuilder.repositories.PokemonRepository;
 import com.poketeambuilder.repositories.PokemonAbilityRepository;
@@ -157,6 +159,17 @@ public class PokemonQueryService extends AbstractQueryService<Pokemon, Integer, 
     public PokemonReadDto findById(@NotNull Integer id) {
         PokemonReadDto dto = super.findById(id);
         return withAbilities(dto, fetchAbilitiesForPokemon(List.of(id)).getOrDefault(id, List.of()));
+    }
+
+    /**
+     * The default form of the species with this PokéAPI slug: what the Pokédex page
+     * {@code /pokedex/pokemon/{speciesName}} shows.
+     */
+    public PokemonReadDto findDefaultFormBySpeciesName(@NotNull String speciesName) {
+        Integer id = pokemonRepository.findDefaultFormIdBySpeciesName(speciesName)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        String.format("Pokemon species '%s' not found", speciesName)));
+        return findById(id);
     }
 
     /** Compact projection for the form picker / embeds. */

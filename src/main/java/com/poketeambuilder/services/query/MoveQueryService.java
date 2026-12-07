@@ -14,6 +14,8 @@ import com.poketeambuilder.mappers.common.ReadMapper;
 import com.poketeambuilder.mappers.implementation.MoveMapper;
 import com.poketeambuilder.mappers.implementation.PokemonMoveMapper;
 
+import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
+
 import com.poketeambuilder.repositories.BaseRepository;
 import com.poketeambuilder.repositories.MoveRepository;
 import com.poketeambuilder.repositories.PokemonMoveRepository;
@@ -104,6 +106,13 @@ public class MoveQueryService extends AbstractQueryService<Move, Integer, MoveFi
     @Override
     protected void applyFetches(Root<Move> root, CriteriaQuery<?> query) {
         root.fetch("type");
+    }
+
+    /** The move with this PokéAPI slug, e.g. {@code swords-dance}. */
+    public MoveReadDto findByName(@NotNull String name) {
+        Integer id = moveRepository.findIdByName(name)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format("Move '%s' not found", name)));
+        return findById(id);
     }
 
     /** Compact projection for embed / picker use cases. */

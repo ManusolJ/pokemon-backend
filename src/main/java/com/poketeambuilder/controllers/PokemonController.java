@@ -6,6 +6,8 @@ import com.poketeambuilder.dtos.front.pokemon.form.PokemonSummaryDto;
 
 import com.poketeambuilder.services.query.PokemonQueryService;
 
+import com.poketeambuilder.utils.http.CatalogCacheControl;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort.Direction;
@@ -13,6 +15,8 @@ import org.springframework.data.web.PageableDefault;
 
 import org.springframework.http.ResponseEntity;
 
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,6 +48,16 @@ public class PokemonController {
     public ResponseEntity<PokemonReadDto> getPokemonById(@Valid @RequestBody PokemonFilterDto filter) {
         PokemonReadDto pokemon = pokemonQueryService.findById(filter.getId());
         return ResponseEntity.ok(pokemon);
+    }
+
+    /**
+     * The default form of a species, by the species' PokéAPI slug: the data behind the Pokédex
+     * page {@code /pokedex/pokemon/{speciesName}}. Cacheable for an hour.
+     */
+    @GetMapping("/species/{speciesName}")
+    public ResponseEntity<PokemonReadDto> getDefaultFormBySpeciesName(@PathVariable String speciesName) {
+        PokemonReadDto pokemon = pokemonQueryService.findDefaultFormBySpeciesName(speciesName);
+        return ResponseEntity.ok().cacheControl(CatalogCacheControl.publicCatalog()).body(pokemon);
     }
 
     /** Paged Pokemon forms as lightweight summaries. */
