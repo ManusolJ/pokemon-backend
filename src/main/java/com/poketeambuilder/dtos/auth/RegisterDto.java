@@ -3,7 +3,10 @@ package com.poketeambuilder.dtos.auth;
 import com.poketeambuilder.infrastructure.validation.annotations.PasswordMatch;
 import com.poketeambuilder.infrastructure.validation.annotations.MaxUtf8Bytes;
 
+import com.poketeambuilder.utils.identity.UsernameRules;
+
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -21,6 +24,7 @@ public class RegisterDto {
 
     @NotBlank
     @Size(min = 3, max = 30, message = "Username must be between 3 and 30 characters long")
+    @Pattern(regexp = UsernameRules.PATTERN, message = UsernameRules.MESSAGE)
     private String username;
 
     @Email
