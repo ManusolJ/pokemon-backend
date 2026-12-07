@@ -15,7 +15,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import org.testcontainers.DockerClientFactory;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Base for tests that need the real schema.
@@ -41,7 +41,7 @@ public abstract class PostgresTestBase {
     private static final String EXTERNAL_USER = propertyOrDefault("test.datasource.username", "poketeam");
     private static final String EXTERNAL_PASSWORD = propertyOrDefault("test.datasource.password", "poketeam");
 
-    private static PostgreSQLContainer<?> container;
+    private static PostgreSQLContainer container;
     private static Boolean dockerUsable;
 
     static boolean databaseAvailable() {
@@ -86,9 +86,9 @@ public abstract class PostgresTestBase {
         registry.add("spring.datasource.password", startedContainer()::getPassword);
     }
 
-    static synchronized PostgreSQLContainer<?> startedContainer() {
+    static synchronized PostgreSQLContainer startedContainer() {
         if (container == null) {
-            container = new PostgreSQLContainer<>(POSTGRES_IMAGE);
+            container = new PostgreSQLContainer(POSTGRES_IMAGE);
             container.start();
         }
         return container;
