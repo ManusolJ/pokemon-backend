@@ -294,7 +294,9 @@ throttle is a credential-stuffing target from the day it is public, and this app
 runs on hardware I own. Each endpoint group has its own budget: the contact form and
 password-reset e-mails are capped per day, so nobody can use the server to flood an inbox,
 and spending one budget never locks a client out of logging in or refreshing a session. Behind the tunnel the client address comes from Cloudflare's
-`CF-Connecting-IP` header rather than `X-Forwarded-For`, which the client controls.
+`CF-Connecting-IP` header rather than `X-Forwarded-For`, which the client controls, and only on
+requests that arrive from the tunnel's address: other containers on the same Docker network can
+reach the app directly, and could otherwise set the header themselves.
 
 ### Caching and pagination
 
@@ -419,7 +421,7 @@ panel, or `POST /api/admin/seed`.
 | **Mail**                 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `CONTACT_TO`                                                           |
 | **Security**             | `JWT_SECRET`, `ACCESS_TOKEN_EXPIRATION_MS`, `REFRESH_TOKEN_EXPIRATION_MS`, `PASSWORD_RESET_TOKEN_EXPIRATION_MINUTES`, `PASSWORD_RESET_BASE_URL` |
 | **Retention**            | `USER_CLEANUP_GRACE_PERIOD_DAYS`                                                                                                                |
-| **Rate limiting**        | `RATE_LIMIT_CLIENT_IP_HEADER` - header the edge proxy writes the client address into. Blank (the default) uses the socket address; `prod` defaults to `CF-Connecting-IP` |
+| **Rate limiting**        | `RATE_LIMIT_CLIENT_IP_HEADER` - header the edge proxy writes the client address into. Blank (the default) uses the socket address; `prod` defaults to `CF-Connecting-IP`. `RATE_LIMIT_TRUSTED_PROXIES` - comma-separated addresses or CIDR ranges the proxy connects from; the header is ignored on requests from anywhere else. Required when the header is set; `prod` defaults to `172.20.0.1,127.0.0.1,::1` |
 
 > [!IMPORTANT]
 > `.env.example` documents every supported variable. Compose reads `.env.dev` in development

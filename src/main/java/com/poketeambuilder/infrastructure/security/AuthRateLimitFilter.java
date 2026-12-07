@@ -9,8 +9,6 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-import com.poketeambuilder.configuration.RateLimitProperties;
-
 import org.springframework.http.HttpStatus;
 
 import org.springframework.stereotype.Component;
@@ -45,8 +43,8 @@ import lombok.RequiredArgsConstructor;
  *       minute, against password guessing.</li>
  * </ul>
  *
- * <p>Backed by a Caffeine cache of Bucket4j token buckets keyed by group and client address,
- * evicted after a day of inactivity so the daily caps hold. Returns a JSON 429 with a
+ * <p>Backed by a Caffeine cache of Bucket4j token buckets keyed by group and client address
+ * (see {@link ClientAddressResolver}), evicted after a day of inactivity so the daily caps hold. Returns a JSON 429 with a
  * {@code Retry-After} header when the bucket is empty.</p>
  */
 @Component
@@ -62,7 +60,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     );
 
     private final SecurityErrorWriter errorWriter;
-    private final RateLimitProperties rateLimitProperties;
+    private final ClientAddressResolver clientAddressResolver;
 
     private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
         .expireAfterAccess(Duration.ofDays(1))
@@ -78,7 +76,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String key = rule.get().name() + "|" + clientKey(request);
+        String key = rule.get().name() + "|" + clientAddressResolver.resolve(request);
         Bucket bucket = buckets.get(key, k -> rule.get().bucket().get());
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
 
@@ -103,19 +101,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         return RULES.stream()
             .filter(rule -> rule.pathPrefixes().stream().anyMatch(uri::startsWith))
             .findFirst();
-    }
-
-    private String clientKey(HttpServletRequest request) {
-        String header = rateLimitProperties.clientIpHeader();
-
-        if (header != null && !header.isBlank()) {
-            String value = request.getHeader(header);
-            if (value != null && !value.isBlank()) {
-                return value.trim();
-            }
-        }
-
-        return request.getRemoteAddr();
     }
 
     private static Bucket authBucket() {

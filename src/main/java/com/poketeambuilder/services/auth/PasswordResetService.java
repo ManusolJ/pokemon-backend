@@ -104,6 +104,15 @@ public class PasswordResetService {
         refreshTokenService.revokeAllForUser(user.getId());
     }
 
+    /**
+     * Spends every reset link the user still has outstanding. Called when the account's email
+     * changes: links already sent went to the old address, which no longer speaks for the account.
+     */
+    @Transactional
+    public void invalidateOutstandingLinks(Long userId) {
+        passwordResetTokenRepository.invalidateOutstandingForUser(userId);
+    }
+
     /** Scheduled cleanup entry point. Drops expired tokens in bulk. */
     @Transactional
     public void purgeExpired() {

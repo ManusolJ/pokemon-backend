@@ -25,6 +25,7 @@ import com.poketeambuilder.mappers.implementation.UserMapper;
 import com.poketeambuilder.repositories.UserRepository;
 
 import com.poketeambuilder.services.auth.EmailChangedEvent;
+import com.poketeambuilder.services.auth.PasswordResetService;
 import com.poketeambuilder.services.auth.RefreshTokenService;
 
 import com.poketeambuilder.utils.enums.AuditAction;
@@ -67,6 +68,7 @@ public class UserCommandService {
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate transactionTemplate;
     private final RefreshTokenService refreshTokenService;
+    private final PasswordResetService passwordResetService;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLogCommandService auditLogCommandService;
 
@@ -76,8 +78,9 @@ public class UserCommandService {
      * let anyone holding a leaked token take the account over for good.
      *
      * <p>Email and username are checked for uniqueness before save. An email change ends every
-     * session and notifies the old address; a username change also revokes the refresh tokens,
-     * since the {@code username} claim on any token already issued still carries the old name.</p>
+     * session, voids any password reset link sent to the old address, and notifies that address;
+     * a username change also revokes the refresh tokens, since the {@code username} claim on any
+     * token already issued still carries the old name.</p>
      */
     @Transactional
     public UserReadDto updateProfile(@NotNull Long userId, @Valid @NotNull UserUpdateDto dto) {
@@ -102,7 +105,8 @@ public class UserCommandService {
             refreshTokenService.revokeAllForUser(saved.getId());
         }
         if (emailChanged) {
-            eventPublisher.publishEvent(new EmailChangedEvent(saved.getUsername(), oldEmail));
+            passwordResetService.invalidateOutstandingLinks(saved.getId());
+            eventPublisher.publishEvent(new EmailChangedEvent(saved.getUsername(), oldEmail, false));
         }
 
         auditLogCommandService.log(saved.getUsername(), AuditAction.USER_PROFILE_UPDATE, ENTITY_NAME, saved.getId().toString());
@@ -146,6 +150,9 @@ public class UserCommandService {
      * Admin update of a user's role/email/username/enabled flag. Uniqueness validated as for
      * self-service. Refuses any edit that would drop the last administrator, since recovering
      * from that means editing the database by hand.
+     *
+     * <p>An email change is handled as in self-service: sessions end, reset links sent to the old
+     * address stop working, and the old address is told.</p>
      */
     @Transactional
     public UserReadDto adminUpdateUser(@NotNull String adminUsername, @NotNull Long userId, @Valid @NotNull AdminUserUpdateDto dto) {
@@ -159,7 +166,9 @@ public class UserCommandService {
             assertNotLastAdmin(user);
         }
 
-        boolean securityRelevant = disablesUser(dto) || changesRole(user, dto) || changesUsername(user, dto);
+        String oldEmail = user.getEmail();
+        boolean emailChanged = changesEmail(user, dto);
+        boolean securityRelevant = emailChanged || disablesUser(dto) || changesRole(user, dto) || changesUsername(user, dto);
 
         userMapper.updateEntity(dto, user);
         user.setEmail(IdentifierNormalizer.email(user.getEmail()));
@@ -168,6 +177,10 @@ public class UserCommandService {
 
         if (securityRelevant) {
             refreshTokenService.revokeAllForUser(saved.getId());
+        }
+        if (emailChanged) {
+            passwordResetService.invalidateOutstandingLinks(saved.getId());
+            eventPublisher.publishEvent(new EmailChangedEvent(saved.getUsername(), oldEmail, true));
         }
 
         auditLogCommandService.log(adminUsername, AuditAction.ADMIN_USER_UPDATE, ENTITY_NAME, userId.toString());
@@ -355,6 +368,14 @@ public class UserCommandService {
     /** Any role change, in either direction. Must be evaluated before the mapper applies the update. */
     private boolean changesRole(AppUser user, AdminUserUpdateDto dto) {
         return dto.getNewRole() != null && !user.getRole().name().equals(dto.getNewRole());
+    }
+
+    /**
+     * The address password resets go to. Compared normalised, so re-submitting it in another case
+     * is not a change. Must be evaluated before the mapper applies the update.
+     */
+    private boolean changesEmail(AppUser user, AdminUserUpdateDto dto) {
+        return dto.getNewEmail() != null && !IdentifierNormalizer.email(dto.getNewEmail()).equals(user.getEmail());
     }
 
     /** A username change leaves every issued token carrying the old name in its {@code username} claim. */

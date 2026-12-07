@@ -1,5 +1,7 @@
 package com.poketeambuilder.infrastructure.security;
 
+import java.util.List;
+
 import com.poketeambuilder.configuration.RateLimitProperties;
 
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.anyString;
 class AuthRateLimitFilterTest {
 
     private static final String HEADER = "CF-Connecting-IP";
+    private static final String PROXY = "172.20.0.1";
 
     private SecurityErrorWriter errorWriter;
     private AuthRateLimitFilter filter;
@@ -32,7 +35,8 @@ class AuthRateLimitFilterTest {
     @BeforeEach
     void setUp() {
         errorWriter = mock(SecurityErrorWriter.class);
-        filter = new AuthRateLimitFilter(errorWriter, new RateLimitProperties(HEADER));
+        RateLimitProperties properties = new RateLimitProperties(HEADER, List.of(PROXY));
+        filter = new AuthRateLimitFilter(errorWriter, new ClientAddressResolver(properties));
     }
 
     @Test
@@ -125,7 +129,7 @@ class AuthRateLimitFilterTest {
 
     private Result send(String path, String clientIp) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
-        request.setRemoteAddr("172.20.0.1");
+        request.setRemoteAddr(PROXY);
         if (clientIp != null) {
             request.addHeader(HEADER, clientIp);
         }

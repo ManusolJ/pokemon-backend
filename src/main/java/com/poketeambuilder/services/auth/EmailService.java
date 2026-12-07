@@ -54,20 +54,27 @@ public class EmailService {
         mailSender.send(message);
     }
 
-    /** Tells the previous address that the account's email was changed. */
+    /**
+     * Tells the previous address that the account's email was changed. A change the owner made
+     * needed their password, so if they didn't make it someone else has it; a change an
+     * administrator made needs no such warning.
+     */
     @Async
-    public void sendEmailChangedNotice(String oldEmail, String username) {
+    public void sendEmailChangedNotice(String oldEmail, String username, boolean byAdministrator) {
         SimpleMailMessage message = new SimpleMailMessage();
 
         message.setTo(oldEmail);
         message.setFrom(mailProperties.from());
         message.setSubject("PokeTeam Builder — Your email address was changed");
-        message.setText(
-            "The email address on the PokeTeam Builder account '" + username + "' was just changed, " +
-            "and every signed-in session was ended.\n\n" +
-            "If you made this change, there is nothing else to do.\n\n" +
-            "If you didn't, someone else has your password. Reach us through the contact form on the site " +
-            "so we can restore your account."
+        message.setText(byAdministrator
+            ? "An administrator changed the email address on the PokeTeam Builder account '" + username + "', " +
+              "and every signed-in session was ended. Password reset links sent to this address no longer work.\n\n" +
+              "If you didn't ask for this change, reach us through the contact form on the site."
+            : "The email address on the PokeTeam Builder account '" + username + "' was just changed, " +
+              "and every signed-in session was ended.\n\n" +
+              "If you made this change, there is nothing else to do.\n\n" +
+              "If you didn't, someone else has your password. Reach us through the contact form on the site " +
+              "so we can restore your account."
         );
 
         mailSender.send(message);

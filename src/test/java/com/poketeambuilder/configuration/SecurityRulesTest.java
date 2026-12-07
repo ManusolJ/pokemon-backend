@@ -11,6 +11,7 @@ import com.poketeambuilder.infrastructure.security.AuthEntryPoint;
 import com.poketeambuilder.infrastructure.security.AuthenticatedUser;
 import com.poketeambuilder.infrastructure.security.AuthAccessDeniedHandler;
 import com.poketeambuilder.infrastructure.security.AuthRateLimitFilter;
+import com.poketeambuilder.infrastructure.security.ClientAddressResolver;
 import com.poketeambuilder.infrastructure.security.JwtAuthenticationFilter;
 import com.poketeambuilder.infrastructure.security.SecurityErrorWriter;
 
@@ -51,6 +52,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import org.springframework.security.core.userdetails.UserDetailsService;
+
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -82,6 +85,7 @@ import static org.mockito.Mockito.when;
     SecurityConfig.class,
     AuthEntryPoint.class,
     AuthRateLimitFilter.class,
+    ClientAddressResolver.class,
     SecurityErrorWriter.class,
     AuthAccessDeniedHandler.class,
     JwtAuthenticationFilter.class,
@@ -105,6 +109,7 @@ class SecurityRulesTest {
     @MockitoBean private UsageStatsQueryService usageStatsQueryService;
     @MockitoBean private MoveQueryService moveQueryService;
     @MockitoBean private CatalogIndexQueryService catalogIndexQueryService;
+    @MockitoBean private UserDetailsService userDetailsService;
 
     @BeforeEach
     void stubSeedTrigger() {

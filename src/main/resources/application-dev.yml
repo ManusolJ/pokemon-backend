@@ -16,7 +16,8 @@ springdoc:
   swagger-ui:
     enabled: true
 
+# org.springframework.web is left at INFO: at DEBUG it logs every request and response body,
+# which puts passwords and tokens in the console.
 logging:
   level:
     "[com.poketeambuilder]": DEBUG
-    "[org.springframework.web]": DEBUG

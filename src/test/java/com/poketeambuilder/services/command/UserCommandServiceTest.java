@@ -20,6 +20,7 @@ import com.poketeambuilder.mappers.implementation.UserMapper;
 import com.poketeambuilder.repositories.UserRepository;
 
 import com.poketeambuilder.services.auth.EmailChangedEvent;
+import com.poketeambuilder.services.auth.PasswordResetService;
 import com.poketeambuilder.services.auth.RefreshTokenService;
 
 import com.poketeambuilder.utils.enums.AuditAction;
@@ -76,6 +77,7 @@ class UserCommandServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private TransactionTemplate transactionTemplate;
     @Mock private RefreshTokenService refreshTokenService;
+    @Mock private PasswordResetService passwordResetService;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private AuditLogCommandService auditLogCommandService;
 
@@ -209,14 +211,15 @@ class UserCommandServiceTest {
     }
 
     @Test
-    @DisplayName("Changing the e-mail ends every session and notifies the old address")
+    @DisplayName("Changing the e-mail ends every session, voids reset links and notifies the old address")
     void emailChangeRevokesSessionsAndNotifiesOldAddress() {
         givenCorrectCurrentPassword();
 
         userCommandService.updateProfile(USER_ID, profileUpdate(null, "new@address.test"));
 
         verify(refreshTokenService).revokeAllForUser(USER_ID);
-        verify(eventPublisher).publishEvent(new EmailChangedEvent("ash", "ash@test.local"));
+        verify(passwordResetService).invalidateOutstandingLinks(USER_ID);
+        verify(eventPublisher).publishEvent(new EmailChangedEvent("ash", "ash@test.local", false));
     }
 
     @Test
@@ -332,13 +335,43 @@ class UserCommandServiceTest {
     }
 
     @Test
-    @DisplayName("An edit that changes nothing security-relevant leaves sessions alone")
-    void adminEmailEditKeepsSessions() {
+    @DisplayName("An edit that changes nothing security-relevant leaves sessions and reset links alone")
+    void adminUnrelatedEditKeepsSessions() {
         applyAdminUpdateForReal();
 
         userCommandService.adminUpdateUser("oak", USER_ID, adminUpdate(null, null));
 
         verify(refreshTokenService, never()).revokeAllForUser(anyLong());
+        verify(passwordResetService, never()).invalidateOutstandingLinks(anyLong());
+    }
+
+    @Test
+    @DisplayName("An admin e-mail change ends sessions, voids reset links and tells the old address who changed it")
+    void adminEmailChangeIsSecurityRelevant() {
+        applyAdminUpdateForReal();
+        AdminUserUpdateDto dto = adminUpdate(null, null);
+        ReflectionTestUtils.setField(dto, "newEmail", "new@address.test");
+
+        userCommandService.adminUpdateUser("oak", USER_ID, dto);
+
+        assertThat(regularUser.getEmail()).isEqualTo("new@address.test");
+        verify(refreshTokenService).revokeAllForUser(USER_ID);
+        verify(passwordResetService).invalidateOutstandingLinks(USER_ID);
+        verify(eventPublisher).publishEvent(new EmailChangedEvent("ash", "ash@test.local", true));
+    }
+
+    @Test
+    @DisplayName("An admin re-submitting the current e-mail in another case changes nothing")
+    void adminSameEmailInAnotherCaseIsNotAChange() {
+        applyAdminUpdateForReal();
+        AdminUserUpdateDto dto = adminUpdate(null, null);
+        ReflectionTestUtils.setField(dto, "newEmail", "ASH@test.local");
+
+        userCommandService.adminUpdateUser("oak", USER_ID, dto);
+
+        verify(refreshTokenService, never()).revokeAllForUser(anyLong());
+        verify(passwordResetService, never()).invalidateOutstandingLinks(anyLong());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     // --- batch isolation -------------------------------------------------------------------
@@ -403,6 +436,9 @@ class UserCommandServiceTest {
             }
             if (dto.getNewRole() != null) {
                 target.setRole(UserRole.valueOf(dto.getNewRole()));
+            }
+            if (dto.getNewEmail() != null) {
+                target.setEmail(dto.getNewEmail());
             }
             return null;
         }).when(userMapper).updateEntity(any(AdminUserUpdateDto.class), any(AppUser.class));

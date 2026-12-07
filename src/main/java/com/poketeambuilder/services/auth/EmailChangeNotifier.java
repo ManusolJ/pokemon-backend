@@ -19,6 +19,6 @@ public class EmailChangeNotifier {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onEmailChanged(EmailChangedEvent event) {
-        emailService.sendEmailChangedNotice(event.oldEmail(), event.username());
+        emailService.sendEmailChangedNotice(event.oldEmail(), event.username(), event.byAdministrator());
     }
 }
