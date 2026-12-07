@@ -147,6 +147,17 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("A username from before the character rule that contains @ can still sign in")
+    void legacyUsernameWithAtSignCanSignIn() {
+        when(appUserRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("ash@kanto")).thenReturn(Optional.empty());
+        when(appUserRepository.findByUsernameIgnoreCaseAndDeletedAtIsNull("ash@kanto")).thenReturn(Optional.of(user));
+
+        authService.login(login("ash@kanto", "secret"));
+
+        verify(authenticationManager).authenticate(any());
+    }
+
+    @Test
     @DisplayName("Signing in issues a token pair and opens a new rotation family")
     void loginIssuesTokenPairUnderAFreshFamily() {
         when(appUserRepository.findByUsernameIgnoreCaseAndDeletedAtIsNull(USERNAME)).thenReturn(Optional.of(user));

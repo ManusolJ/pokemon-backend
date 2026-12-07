@@ -12,6 +12,7 @@ import com.poketeambuilder.dtos.front.admin.user.BatchUserActionResultDto;
 import com.poketeambuilder.entities.AppUser;
 
 import com.poketeambuilder.infrastructure.exceptions.BadPasswordException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
 import com.poketeambuilder.infrastructure.exceptions.InvalidOperationException;
 
 import com.poketeambuilder.mappers.implementation.UserMapper;
@@ -250,6 +251,42 @@ class UserCommandServiceTest {
         userCommandService.updateProfile(USER_ID, profileUpdate("ash", null));
 
         verify(refreshTokenService, never()).revokeAllForUser(anyLong());
+    }
+
+    @Test
+    @DisplayName("A new username with an @ or a space is refused before anything is written")
+    void newUsernameMustUseAllowedCharacters() {
+        givenCorrectCurrentPassword();
+
+        for (String invalid : List.of("ash@kanto", " ash", "ash ketchum", "ash​")) {
+            assertThatThrownBy(() -> userCommandService.updateProfile(USER_ID, profileUpdate(invalid, null)))
+                    .isInstanceOf(InvalidInputException.class);
+        }
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A username from before the rule can be re-submitted unchanged with an email change")
+    void legacyUsernameIsNotRevalidated() {
+        regularUser.setUsername("ash@kanto");
+        givenCorrectCurrentPassword();
+
+        userCommandService.updateProfile(USER_ID, profileUpdate("ash@kanto", "new@address.test"));
+
+        verify(userRepository).save(regularUser);
+    }
+
+    @Test
+    @DisplayName("An admin can't give a user a username with disallowed characters")
+    void adminRenameMustUseAllowedCharacters() {
+        AdminUserUpdateDto dto = adminUpdate(null, null);
+        ReflectionTestUtils.setField(dto, "newUsername", "misty@cerulean");
+
+        assertThatThrownBy(() -> userCommandService.adminUpdateUser("oak", USER_ID, dto))
+                .isInstanceOf(InvalidInputException.class);
+
+        verify(userRepository, never()).save(any());
     }
 
     @Test
