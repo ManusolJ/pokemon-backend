@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import org.springframework.http.HttpHeaders;
@@ -35,6 +36,7 @@ import com.poketeambuilder.dtos.error.ErrorResponseDto;
 
 import com.poketeambuilder.infrastructure.exceptions.PokeApiException;
 import com.poketeambuilder.infrastructure.exceptions.BadPasswordException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
 import com.poketeambuilder.infrastructure.exceptions.InvalidTokenException;
 import com.poketeambuilder.infrastructure.exceptions.InvalidOperationException;
 import com.poketeambuilder.infrastructure.exceptions.PokeApiRateLimitException;
@@ -134,9 +136,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidInputException.class)
+    public ResponseEntity<ErrorResponseDto> handleInvalidInput(InvalidInputException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(BadPasswordException.class)
     public ResponseEntity<ErrorResponseDto> handleBadPassword(BadPasswordException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * A {@code ?sort=} naming a property the entity doesn't have. Without this it surfaced as a
+     * 500 with a stack trace in the ERROR log, which anyone could trigger repeatedly.
+     */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ErrorResponseDto> handleUnknownSortProperty(PropertyReferenceException ex, HttpServletRequest request) {
+        log.debug("Unknown property at {}: {}", request.getRequestURI(), ex.getMessage());
+        return buildResponse(HttpStatus.BAD_REQUEST, String.format("Cannot sort by '%s'", ex.getPropertyName()), request);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
