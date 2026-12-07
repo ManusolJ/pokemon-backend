@@ -6,6 +6,7 @@ import java.util.Collection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 
 import com.poketeambuilder.entities.PokemonMove;
@@ -36,4 +37,12 @@ public interface PokemonMoveRepository extends BaseRepository<PokemonMove, Pokem
               AND pm.id.moveId IN :moveIds
             """)
     List<Integer> findLearnableMoveIds(@Param("pokemonId") Integer pokemonId, @Param("moveIds") Collection<Integer> moveIds);
+
+    /**
+     * Deletes the learnsets of the given forms only. The seed rebuilds learnsets per form with
+     * this, so a form it could not fetch keeps the moves it already had.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM PokemonMove pm WHERE pm.id.pokemonId IN :pokemonIds")
+    int deleteByPokemonIdIn(@Param("pokemonIds") Collection<Integer> pokemonIds);
 }

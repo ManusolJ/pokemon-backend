@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Collection;
 
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 
 import com.poketeambuilder.entities.Ability;
@@ -27,4 +28,12 @@ public interface PokemonAbilityRepository extends BaseRepository<PokemonAbility,
 
     /** Whether the given form actually has the given ability. Guards team saves against illegal pairings. */
     boolean existsByIdPokemonIdAndIdAbilityId(Integer pokemonId, Integer abilityId);
+
+    /**
+     * Deletes the ability slots of the given forms only. The seed rebuilds slots per form with
+     * this, so a form it could not fetch keeps the slots it already had.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM PokemonAbility pa WHERE pa.id.pokemonId IN :pokemonIds")
+    int deleteByPokemonIdIn(@Param("pokemonIds") Collection<Integer> pokemonIds);
 }
