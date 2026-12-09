@@ -62,6 +62,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -139,6 +142,24 @@ class SecurityRulesTest {
                         .andExpect(status().isOk())
                         .andExpect(header().string("Cache-Control", "max-age=3600, public"));
             }
+        }
+
+        @Test
+        @DisplayName("robots.txt is public and lets crawlers fetch the API the site's pages render from")
+        void robotsTxtIsPublicAndAllowsCrawling() throws Exception {
+            mockMvc.perform(get("/robots.txt"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Allow: /")));
+        }
+
+        @Test
+        @DisplayName("Every response, errors included, asks search engines not to list it")
+        void responsesAreNotIndexed() throws Exception {
+            mockMvc.perform(get("/api/moves/name/swords-dance"))
+                    .andExpect(header().string("X-Robots-Tag", "noindex"));
+            mockMvc.perform(post("/api/teams/me/filter").contentType(MediaType.APPLICATION_JSON).content(EMPTY_FILTER))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string("X-Robots-Tag", "noindex"));
         }
 
         @Test

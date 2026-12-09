@@ -1,0 +1,5 @@
+# The API is not a website: nothing here is meant to appear in search results, and every response
+# carries X-Robots-Tag: noindex. Crawling stays allowed, because search engines fetch this data to
+# render the Pokédex pages on pokemon-team-builder.com.
+User-agent: *
+Allow: /
