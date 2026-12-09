@@ -2,8 +2,9 @@ package com.poketeambuilder.utils.specification;
 
 import com.poketeambuilder.utils.enums.SearchOperation;
 
-import java.util.Collection;
+import java.util.Set;
 import java.util.List;
+import java.util.Collection;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
@@ -18,8 +19,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Fetch;
+import jakarta.persistence.metamodel.Attribute;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.JoinType;
@@ -93,6 +97,56 @@ class BaseSpecificationTest {
     }
 
     @Test
+    @DisplayName("A dotted key reuses a fetch already on the root instead of joining the table again")
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    void dottedKeyReusesAnExistingFetch() {
+        Join<Object, Object> fetched = mock(Join.class, withSettings().extraInterfaces(Fetch.class));
+        Attribute owner = attribute("owner", false);
+        when(fetched.getAttribute()).thenReturn(owner);
+        when(((Fetch) fetched).getAttribute()).thenReturn(owner);
+        when(root.getFetches()).thenReturn((Set) Set.of(fetched));
+        Path<Object> joined = objectPathOn(fetched, "id");
+
+        toPredicate(new SearchCriteria("owner.id", 7L, SearchOperation.EQUAL));
+
+        verify(root, never()).join(any(String.class), any(JoinType.class));
+        verify(cb).equal(joined, 7L);
+    }
+
+    @Test
+    @DisplayName("Two criteria on the same association share one join")
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    void criteriaShareAJoin() {
+        Join<Object, Object> existing = mock(Join.class);
+        Attribute owner = attribute("owner", false);
+        when(existing.getAttribute()).thenReturn(owner);
+        when(root.getJoins()).thenReturn((Set) Set.of(existing));
+        Path<Object> joined = objectPathOn(existing, "deletedAt");
+
+        toPredicate(new SearchCriteria("owner.deletedAt", null, SearchOperation.IS_NULL));
+
+        verify(root, never()).join(any(String.class), any(JoinType.class));
+        verify(cb).isNull(joined);
+    }
+
+    @Test
+    @DisplayName("A collection fetch is not filtered through, since that would trim the fetched collection")
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    void collectionFetchesAreNotReused() {
+        Join<Object, Object> fetched = mock(Join.class, withSettings().extraInterfaces(Fetch.class));
+        Attribute pokemon = attribute("pokemon", true);
+        when(((Fetch) fetched).getAttribute()).thenReturn(pokemon);
+        when(root.getFetches()).thenReturn((Set) Set.of(fetched));
+        Join<Object, Object> own = mock(Join.class);
+        objectPathOn(own, "id");
+        when(root.join("pokemon", JoinType.LEFT)).thenReturn(own);
+
+        toPredicate(new SearchCriteria("pokemon.id", 25, SearchOperation.EQUAL));
+
+        verify(root).join("pokemon", JoinType.LEFT);
+    }
+
+    @Test
     @DisplayName("LIKE against a non-string value is rejected")
     void likeRejectsNonStringValues() {
         stringPath();
@@ -156,6 +210,14 @@ class BaseSpecificationTest {
         assertThatThrownBy(() -> toPredicate(new SearchCriteria("id", 7, SearchOperation.IN)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("IN");
+    }
+
+    @SuppressWarnings("rawtypes")
+    private Attribute attribute(String name, boolean collection) {
+        Attribute attribute = mock(Attribute.class);
+        when(attribute.getName()).thenReturn(name);
+        when(attribute.isCollection()).thenReturn(collection);
+        return attribute;
     }
 
     private Predicate toPredicate(SearchCriteria criteria) {

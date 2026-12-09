@@ -23,8 +23,8 @@ import lombok.AllArgsConstructor;
 
 /**
  * Append-only record of an administrative or security-relevant action performed by a user.
- * {@link #username} is captured at write time (rather than a FK to {@link AppUser}) so the
- * log survives user deletion. {@link #entity} / {@link #entityId} identify the target row
+ * {@link #actorId} is the account's id, which is never reused, and {@link #username} the name it
+ * had at the time. Neither is a FK to {@link AppUser}, so both survive the account's deletion. {@link #entity} / {@link #entityId} identify the target row
  * when applicable; {@link #details} carries structured context (typically JSON).
  */
 @Entity
@@ -42,6 +42,10 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false, updatable = false)
     private Long id;
+
+    /** {@code null} only on entries written before this column existed. */
+    @Column(name = "actor_id", updatable = false)
+    private Long actorId;
 
     @NotBlank
     @Size(max = 30)

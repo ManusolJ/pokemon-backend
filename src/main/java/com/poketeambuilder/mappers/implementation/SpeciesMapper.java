@@ -35,6 +35,7 @@ import com.poketeambuilder.mappers.helpers.resource.SpeciesIngestionHelper;
 public interface SpeciesMapper extends ReadMapper<PokemonSpecies, PokemonSpeciesReadDto>, ApiMapper<PokemonSpecies, PokemonSpeciesApiDto>, SummaryMapper<PokemonSpecies, PokemonSpeciesSummaryDto> {
 
     @Override
+    @Mapping(target = "order", source = "sortOrder")
     @Mapping(target = "eggGroups", source = ".", qualifiedByName = "combineEggGroups")
     PokemonSpeciesReadDto toReadDto(PokemonSpecies entity);
 

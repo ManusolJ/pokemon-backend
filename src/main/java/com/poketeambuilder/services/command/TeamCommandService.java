@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
 import com.poketeambuilder.infrastructure.exceptions.StaleResourceException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
 import com.poketeambuilder.infrastructure.exceptions.IllegalTeamCompositionException;
 
@@ -143,7 +144,7 @@ public class TeamCommandService {
         validateOwnership(team, userId);
         assertCurrentVersion(team, dto.getVersion());
 
-        if (dto.getName() != null && !dto.getName().isBlank()) {
+        if (dto.getName() != null) {
             team.setName(dto.getName());
         }
         if (dto.getIsPublic() != null) {
@@ -204,11 +205,11 @@ public class TeamCommandService {
         deleteTeamLikes(team);
         teamRepository.delete(team);
 
-        auditLogCommandService.log(adminUser.getUsername(), AuditAction.ADMIN_TEAM_DELETE, ENTITY_NAME, teamIdValue, teamDescription);
+        auditLogCommandService.log(adminUser.getId(), adminUser.getUsername(), AuditAction.ADMIN_TEAM_DELETE, ENTITY_NAME, teamIdValue, teamDescription);
     }
 
     /**
-     * Like a public team. 409 if already liked. The denormalised counter is maintained by a
+     * Like a public team. 400 for the owner's own team, 409 if already liked. The denormalised counter is maintained by a
      * trigger on {@code team_like}, so every path that adds or removes a like row - this
      * one, cascades from deleting a user, the tombstone purge - keeps it in step.
      * Private teams answer 404 rather than 403, matching the read path, so a like attempt can't
@@ -224,7 +225,7 @@ public class TeamCommandService {
         }
 
         if (team.getOwner().getId().equals(user.getId())) {
-            throw new ResourceAlreadyExistsException("A team cannot be liked by its owner");
+            throw new InvalidInputException("A team cannot be liked by its owner");
         }
 
         TeamLikeId likeId = new TeamLikeId(user.getId(), teamId);
@@ -348,11 +349,11 @@ public class TeamCommandService {
     }
 
     /**
-     * Refuses a write based on an outdated copy. A {@code null} expectation skips the check, for
-     * clients that predate versioning.
+     * Refuses a write based on an outdated copy. A missing version is refused too: the payloads
+     * require one, and a write that can't say which copy it started from can't be checked.
      */
     private void assertCurrentVersion(Team team, Long expectedVersion) {
-        if (expectedVersion != null && !expectedVersion.equals(team.getVersion())) {
+        if (expectedVersion == null || !expectedVersion.equals(team.getVersion())) {
             throw new StaleResourceException(
                     "This team was changed somewhere else since you opened it. Reload it and apply your changes again.");
         }

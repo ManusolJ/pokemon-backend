@@ -2,6 +2,7 @@ package com.poketeambuilder.dtos;
 
 import java.util.List;
 
+import com.poketeambuilder.dtos.front.team.details.TeamPatchDto;
 import com.poketeambuilder.dtos.front.team.details.TeamCreateDto;
 import com.poketeambuilder.dtos.front.team.details.TeamUpdateDto;
 import com.poketeambuilder.dtos.front.team.roster.TeamPokemonCreateDto;
@@ -73,6 +74,35 @@ class TeamPayloadValidationTest {
 
         assertThat(violationPaths(ok)).doesNotContain("pokemon");
         assertThat(violationPaths(tooBig)).contains("pokemon");
+    }
+
+    @Test
+    @DisplayName("An update or patch that names no version is rejected, so it can't skip the stale check")
+    void writesRequireAVersion() {
+        TeamPatchDto patch = new TeamPatchDto();
+        patch.setIsPublic(true);
+
+        assertThat(violationPaths(update(rosterOf(1)))).contains("version");
+        assertThat(violationPaths(patch)).contains("version");
+    }
+
+    @Test
+    @DisplayName("A patch with a blank name is rejected; one that leaves the name out is not")
+    void patchNameMayBeOmittedButNotBlank() {
+        TeamPatchDto blank = new TeamPatchDto();
+        blank.setName("   ");
+        blank.setVersion(0L);
+
+        TeamPatchDto omitted = new TeamPatchDto();
+        omitted.setVersion(0L);
+
+        TeamPatchDto multiLine = new TeamPatchDto();
+        multiLine.setName("Rain\nTeam");
+        multiLine.setVersion(0L);
+
+        assertThat(violationPaths(blank)).contains("name");
+        assertThat(violationPaths(omitted)).isEmpty();
+        assertThat(violationPaths(multiLine)).doesNotContain("name");
     }
 
     @Test

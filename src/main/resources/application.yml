@@ -35,7 +35,8 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
+    # Off everywhere: baselining would adopt an unknown, unversioned schema as if migrated.
+    baseline-on-migrate: false
 
   mail:
     port: ${MAIL_PORT:587}

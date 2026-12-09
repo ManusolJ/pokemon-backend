@@ -109,7 +109,7 @@ public class UserCommandService {
             eventPublisher.publishEvent(new EmailChangedEvent(saved.getUsername(), oldEmail, false));
         }
 
-        auditLogCommandService.log(saved.getUsername(), AuditAction.USER_PROFILE_UPDATE, ENTITY_NAME, saved.getId().toString());
+        auditLogCommandService.log(saved.getId(), saved.getUsername(), AuditAction.USER_PROFILE_UPDATE, ENTITY_NAME, saved.getId().toString());
 
         return userMapper.toReadDto(saved);
     }
@@ -130,7 +130,7 @@ public class UserCommandService {
 
         refreshTokenService.revokeAllForUser(user.getId());
 
-        auditLogCommandService.log(user.getUsername(), AuditAction.USER_PASSWORD_CHANGE, ENTITY_NAME, user.getId().toString());
+        auditLogCommandService.log(user.getId(), user.getUsername(), AuditAction.USER_PASSWORD_CHANGE, ENTITY_NAME, user.getId().toString());
     }
 
     /**
@@ -143,7 +143,7 @@ public class UserCommandService {
 
         tombstone(user);
 
-        auditLogCommandService.log(user.getUsername(), AuditAction.USER_SELF_DELETE, ENTITY_NAME, user.getId().toString());
+        auditLogCommandService.log(user.getId(), user.getUsername(), AuditAction.USER_SELF_DELETE, ENTITY_NAME, user.getId().toString());
     }
 
     /**
@@ -155,7 +155,7 @@ public class UserCommandService {
      * address stop working, and the old address is told.</p>
      */
     @Transactional
-    public UserReadDto adminUpdateUser(@NotNull String adminUsername, @NotNull Long userId, @Valid @NotNull AdminUserUpdateDto dto) {
+    public UserReadDto adminUpdateUser(@NotNull Long adminId, @NotNull String adminUsername, @NotNull Long userId, @Valid @NotNull AdminUserUpdateDto dto) {
         AppUser user = findUserOrThrow(userId);
 
         validateEmailUniqueness(dto.getNewEmail(), user);
@@ -183,14 +183,14 @@ public class UserCommandService {
             eventPublisher.publishEvent(new EmailChangedEvent(saved.getUsername(), oldEmail, true));
         }
 
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_USER_UPDATE, ENTITY_NAME, userId.toString());
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_USER_UPDATE, ENTITY_NAME, userId.toString());
 
         return userMapper.toReadDto(saved);
     }
 
     /** Admin soft-delete. Tombstones the row and revokes every active session. */
     @Transactional
-    public void adminSoftDeleteUser(@NotNull String adminUsername, @NotNull Long userId) {
+    public void adminSoftDeleteUser(@NotNull Long adminId, @NotNull String adminUsername, @NotNull Long userId) {
         AppUser user = findUserOrThrow(userId);
 
         assertNotLastAdmin(user);
@@ -198,7 +198,7 @@ public class UserCommandService {
         String originalUsername = user.getUsername();
         tombstone(user);
 
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_USER_SOFT_DELETE, ENTITY_NAME, userId.toString(),
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_USER_SOFT_DELETE, ENTITY_NAME, userId.toString(),
                 "Soft-deleted user: " + originalUsername);
     }
 
@@ -208,7 +208,7 @@ public class UserCommandService {
      * (since the partial unique index would reject the save otherwise).
      */
     @Transactional
-    public UserReadDto adminReactivateUser(@NotNull String adminUsername, @NotNull Long userId) {
+    public UserReadDto adminReactivateUser(@NotNull Long adminId, @NotNull String adminUsername, @NotNull Long userId) {
         AppUser user = findUserOrThrow(userId);
 
         if (isTombstoned(user)) {
@@ -218,7 +218,7 @@ public class UserCommandService {
 
         AppUser saved = userRepository.save(user);
 
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_USER_REACTIVATE, ENTITY_NAME, userId.toString(),
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_USER_REACTIVATE, ENTITY_NAME, userId.toString(),
                 "Reactivated user: " + user.getUsername());
 
         return userMapper.toReadDto(saved);
@@ -228,7 +228,7 @@ public class UserCommandService {
      * Admin hard-delete. Removes the user row entirely.
      */
     @Transactional
-    public void adminHardDeleteUser(@NotNull String adminUsername, @NotNull Long userId) {
+    public void adminHardDeleteUser(@NotNull Long adminId, @NotNull String adminUsername, @NotNull Long userId) {
         AppUser user = findUserOrThrow(userId);
 
         assertNotLastAdmin(user);
@@ -237,23 +237,23 @@ public class UserCommandService {
 
         userRepository.delete(user);
 
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_USER_HARD_DELETE, ENTITY_NAME, userId.toString(),
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_USER_HARD_DELETE, ENTITY_NAME, userId.toString(),
                 "Hard-deleted user: " + username);
     }
 
     /** Bulk soft-delete + session revoke. Reports what happened to each id. */
-    public BatchUserActionResultDto adminBatchSoftDelete(@NotNull String adminUsername, @NotNull List<Long> ids) {
+    public BatchUserActionResultDto adminBatchSoftDelete(@NotNull Long adminId, @NotNull String adminUsername, @NotNull List<Long> ids) {
         BatchUserActionResultDto result = forEachInOwnTransaction(ids, "soft-delete", id -> {
             AppUser user = findUserOrThrow(id);
             assertNotLastAdmin(user);
             tombstone(user);
         });
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_BATCH_SOFT_DELETE, ENTITY_NAME, null, batchDetails(ids, result));
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_BATCH_SOFT_DELETE, ENTITY_NAME, null, batchDetails(ids, result));
         return result;
     }
 
     /** Bulk reactivation. Skips users whose original identifiers are now held by an active row. */
-    public BatchUserActionResultDto adminBatchReactivate(@NotNull String adminUsername, @NotNull List<Long> ids) {
+    public BatchUserActionResultDto adminBatchReactivate(@NotNull Long adminId, @NotNull String adminUsername, @NotNull List<Long> ids) {
         BatchUserActionResultDto result = forEachInOwnTransaction(ids, "reactivate", id -> {
             AppUser user = findUserOrThrow(id);
             if (isTombstoned(user)) {
@@ -262,18 +262,18 @@ public class UserCommandService {
             restore(user);
             userRepository.save(user);
         });
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_BATCH_REACTIVATE, ENTITY_NAME, null, batchDetails(ids, result));
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_BATCH_REACTIVATE, ENTITY_NAME, null, batchDetails(ids, result));
         return result;
     }
 
     /** Bulk hard-delete. Token cleanup is via DB cascade. */
-    public BatchUserActionResultDto adminBatchHardDelete(@NotNull String adminUsername, @NotNull List<Long> ids) {
+    public BatchUserActionResultDto adminBatchHardDelete(@NotNull Long adminId, @NotNull String adminUsername, @NotNull List<Long> ids) {
         BatchUserActionResultDto result = forEachInOwnTransaction(ids, "hard-delete", id -> {
             AppUser user = findUserOrThrow(id);
             assertNotLastAdmin(user);
             userRepository.delete(user);
         });
-        auditLogCommandService.log(adminUsername, AuditAction.ADMIN_BATCH_HARD_DELETE, ENTITY_NAME, null, batchDetails(ids, result));
+        auditLogCommandService.log(adminId, adminUsername, AuditAction.ADMIN_BATCH_HARD_DELETE, ENTITY_NAME, null, batchDetails(ids, result));
         return result;
     }
 

@@ -29,23 +29,28 @@ public class AuditLogCommandService {
 
     private final AuditLogRepository auditLogRepository;
 
-    /** Persists an audit entry with optional structured details. */
+    /**
+     * Persists an audit entry with optional structured details. {@code actorId} is the acting
+     * account's id and {@code username} the name it goes by now; the id is what identifies the
+     * actor, since names change and can be registered again.
+     */
     @Transactional
-    public void log(String username, AuditAction action, String entity, String entityId, String details) {
-        write(username, action, entity, entityId, details);
+    public void log(Long actorId, String username, AuditAction action, String entity, String entityId, String details) {
+        write(actorId, username, action, entity, entityId, details);
     }
 
     /** Persists an audit entry without details. */
     @Transactional
-    public void log(String username, AuditAction action, String entity, String entityId) {
-        write(username, action, entity, entityId, null);
+    public void log(Long actorId, String username, AuditAction action, String entity, String entityId) {
+        write(actorId, username, action, entity, entityId, null);
     }
 
     /**
      * Shared body for both overloads.
      */
-    private void write(String username, AuditAction action, String entity, String entityId, String details) {
+    private void write(Long actorId, String username, AuditAction action, String entity, String entityId, String details) {
         AuditLog auditLog = AuditLog.builder()
+                .actorId(actorId)
                 .username(username)
                 .action(action.getValue())
                 .entity(clip(entity, "entity"))

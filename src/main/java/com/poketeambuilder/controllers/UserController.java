@@ -118,7 +118,7 @@ public class UserController {
     @PutMapping("/admin/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserReadDto> adminUpdateUser(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable Long id, @Valid @RequestBody AdminUserUpdateDto dto) {
-        UserReadDto updated = userCommandService.adminUpdateUser(admin.getUsername(), id, dto);
+        UserReadDto updated = userCommandService.adminUpdateUser(admin.getId(), admin.getUsername(), id, dto);
         return ResponseEntity.ok(updated);
     }
 
@@ -126,7 +126,7 @@ public class UserController {
     @DeleteMapping("/admin/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> adminSoftDeleteUser(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable Long id) {
-        userCommandService.adminSoftDeleteUser(admin.getUsername(), id);
+        userCommandService.adminSoftDeleteUser(admin.getId(), admin.getUsername(), id);
         return ResponseEntity.noContent().build();
     }
 
@@ -134,7 +134,7 @@ public class UserController {
     @PostMapping("/admin/{id}/reactivate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserReadDto> adminReactivateUser(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable Long id) {
-        UserReadDto reactivated = userCommandService.adminReactivateUser(admin.getUsername(), id);
+        UserReadDto reactivated = userCommandService.adminReactivateUser(admin.getId(), admin.getUsername(), id);
         return ResponseEntity.ok(reactivated);
     }
 
@@ -142,7 +142,7 @@ public class UserController {
     @DeleteMapping("/admin/{id}/hard")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> adminHardDeleteUser(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable Long id) {
-        userCommandService.adminHardDeleteUser(admin.getUsername(), id);
+        userCommandService.adminHardDeleteUser(admin.getId(), admin.getUsername(), id);
         return ResponseEntity.noContent().build();
     }
 
@@ -150,7 +150,7 @@ public class UserController {
     @PostMapping("/admin/batch/disable")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchUserActionResultDto> adminBatchSoftDelete(@AuthenticationPrincipal AuthenticatedUser admin, @Valid @RequestBody BatchUserActionDto dto) {
-        BatchUserActionResultDto result = userCommandService.adminBatchSoftDelete(admin.getUsername(), dto.getIds());
+        BatchUserActionResultDto result = userCommandService.adminBatchSoftDelete(admin.getId(), admin.getUsername(), dto.getIds());
         return ResponseEntity.ok(result);
     }
 
@@ -158,7 +158,7 @@ public class UserController {
     @PostMapping("/admin/batch/reactivate")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchUserActionResultDto> adminBatchReactivate(@AuthenticationPrincipal AuthenticatedUser admin, @Valid @RequestBody BatchUserActionDto dto) {
-        BatchUserActionResultDto result = userCommandService.adminBatchReactivate(admin.getUsername(), dto.getIds());
+        BatchUserActionResultDto result = userCommandService.adminBatchReactivate(admin.getId(), admin.getUsername(), dto.getIds());
         return ResponseEntity.ok(result);
     }
 
@@ -166,7 +166,7 @@ public class UserController {
     @PostMapping("/admin/batch/hard")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BatchUserActionResultDto> adminBatchHardDelete(@AuthenticationPrincipal AuthenticatedUser admin, @Valid @RequestBody BatchUserActionDto dto) {
-        BatchUserActionResultDto result = userCommandService.adminBatchHardDelete(admin.getUsername(), dto.getIds());
+        BatchUserActionResultDto result = userCommandService.adminBatchHardDelete(admin.getId(), admin.getUsername(), dto.getIds());
         return ResponseEntity.ok(result);
     }
 }

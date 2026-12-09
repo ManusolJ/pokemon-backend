@@ -256,6 +256,7 @@ class AuthServiceTest {
 
         verify(refreshTokenService).revokeFamily(family);
         verify(auditLogCommandService).log(
+                eq(USER_ID),
                 eq(USERNAME),
                 eq(AuditAction.SECURITY_REFRESH_TOKEN_REUSE_DETECTED),
                 eq("RefreshToken"),

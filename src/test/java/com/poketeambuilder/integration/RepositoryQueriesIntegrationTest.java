@@ -3,6 +3,7 @@ package com.poketeambuilder.integration;
 import java.util.List;
 import java.time.Instant;
 
+import com.poketeambuilder.entities.Team;
 import com.poketeambuilder.entities.AppUser;
 import com.poketeambuilder.entities.SeedLog;
 
@@ -17,11 +18,19 @@ import com.poketeambuilder.repositories.PokemonAbilityRepository;
 
 import com.poketeambuilder.utils.enums.SeedStatus;
 import com.poketeambuilder.utils.enums.UserRole;
+import com.poketeambuilder.utils.enums.SearchOperation;
+import com.poketeambuilder.utils.specification.SpecificationBuilder;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 
 import org.springframework.beans.factory.annotation.Autowired;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
+
+import org.hibernate.Hibernate;
 
 import jakarta.persistence.EntityManager;
 
@@ -100,6 +109,32 @@ class RepositoryQueriesIntegrationTest extends PostgresTestBase {
 
         assertThat(teamRepository.existsByIdAndOwnerDeletedAtIsNull(live)).isTrue();
         assertThat(teamRepository.existsByIdAndOwnerDeletedAtIsNull(orphaned)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Filtering on owner fields while fetching the owner runs, pages and counts correctly")
+    void ownerCriteriaJoinThroughTheFetch() {
+        long live = givenATeamOwnedBy("ash", null);
+        givenATeamOwnedBy("gary", Instant.now());
+        em.flush();
+        em.clear();
+
+        Specification<Team> fetchOwner = (root, query, cb) -> {
+            if (query != null && query.getResultType() != Long.class) {
+                root.fetch("owner");
+            }
+            return cb.conjunction();
+        };
+        Specification<Team> criteria = new SpecificationBuilder<Team>()
+                .with("owner.deletedAt", null, SearchOperation.IS_NULL)
+                .with("owner.username", "ash", SearchOperation.EQUAL)
+                .build();
+
+        Page<Team> page = teamRepository.findAll(fetchOwner.and(criteria), PageRequest.of(0, 10));
+
+        assertThat(page.getContent()).extracting(Team::getId).containsExactly(live);
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(Hibernate.isInitialized(page.getContent().getFirst().getOwner())).isTrue();
     }
 
     // --- share links -------------------------------------------------------------------------------

@@ -106,7 +106,7 @@ class UserCommandServiceTest {
     void refusesToTombstoneTheLastAdmin() {
         onlyOneAdminRemains();
 
-        assertThatThrownBy(() -> userCommandService.adminSoftDeleteUser("oak", ADMIN_ID))
+        assertThatThrownBy(() -> userCommandService.adminSoftDeleteUser(ADMIN_ID, "oak", ADMIN_ID))
                 .isInstanceOf(InvalidOperationException.class)
                 .hasMessageContaining("last administrator");
 
@@ -119,7 +119,7 @@ class UserCommandServiceTest {
     void refusesToHardDeleteTheLastAdmin() {
         onlyOneAdminRemains();
 
-        assertThatThrownBy(() -> userCommandService.adminHardDeleteUser("oak", ADMIN_ID))
+        assertThatThrownBy(() -> userCommandService.adminHardDeleteUser(ADMIN_ID, "oak", ADMIN_ID))
                 .isInstanceOf(InvalidOperationException.class);
 
         verify(userRepository, never()).delete(any(AppUser.class));
@@ -130,7 +130,7 @@ class UserCommandServiceTest {
     void refusesToDemoteTheLastAdmin() {
         onlyOneAdminRemains();
 
-        assertThatThrownBy(() -> userCommandService.adminUpdateUser("oak", ADMIN_ID, adminUpdate("USER", null)))
+        assertThatThrownBy(() -> userCommandService.adminUpdateUser(ADMIN_ID, "oak", ADMIN_ID, adminUpdate("USER", null)))
                 .isInstanceOf(InvalidOperationException.class);
 
         verify(userMapper, never()).updateEntity(any(AdminUserUpdateDto.class), any());
@@ -141,7 +141,7 @@ class UserCommandServiceTest {
     void refusesToDisableTheLastAdmin() {
         onlyOneAdminRemains();
 
-        assertThatThrownBy(() -> userCommandService.adminUpdateUser("oak", ADMIN_ID, adminUpdate(null, false)))
+        assertThatThrownBy(() -> userCommandService.adminUpdateUser(ADMIN_ID, "oak", ADMIN_ID, adminUpdate(null, false)))
                 .isInstanceOf(InvalidOperationException.class);
     }
 
@@ -150,7 +150,7 @@ class UserCommandServiceTest {
     void allowsRemovalWhenAnotherAdminExists() {
         when(userRepository.lockActiveByRole(UserRole.ADMIN)).thenReturn(List.of(admin, user(3L, "elm", UserRole.ADMIN)));
 
-        assertThatCode(() -> userCommandService.adminSoftDeleteUser("oak", ADMIN_ID)).doesNotThrowAnyException();
+        assertThatCode(() -> userCommandService.adminSoftDeleteUser(ADMIN_ID, "oak", ADMIN_ID)).doesNotThrowAnyException();
 
         assertThat(admin.getDeletedAt()).isNotNull();
     }
@@ -160,7 +160,7 @@ class UserCommandServiceTest {
     void ordinaryAccountsAreUnaffectedByTheGuard() {
         onlyOneAdminRemains();
 
-        assertThatCode(() -> userCommandService.adminSoftDeleteUser("oak", USER_ID)).doesNotThrowAnyException();
+        assertThatCode(() -> userCommandService.adminSoftDeleteUser(ADMIN_ID, "oak", USER_ID)).doesNotThrowAnyException();
 
         assertThat(regularUser.getDeletedAt()).isNotNull();
     }
@@ -171,7 +171,7 @@ class UserCommandServiceTest {
         admin.setEnabled(false);
         onlyOneAdminRemains();
 
-        assertThatCode(() -> userCommandService.adminSoftDeleteUser("oak", ADMIN_ID)).doesNotThrowAnyException();
+        assertThatCode(() -> userCommandService.adminSoftDeleteUser(ADMIN_ID, "oak", ADMIN_ID)).doesNotThrowAnyException();
     }
 
     // --- credential changes end sessions --------------------------------------------------
@@ -186,6 +186,8 @@ class UserCommandServiceTest {
 
         assertThat(regularUser.getPassword()).isEqualTo("new-hash");
         verify(refreshTokenService).revokeAllForUser(USER_ID);
+        verify(auditLogCommandService).log(eq(USER_ID), eq("ash"), eq(AuditAction.USER_PASSWORD_CHANGE),
+                eq("User"), eq(String.valueOf(USER_ID)));
     }
 
     @Test
@@ -286,7 +288,7 @@ class UserCommandServiceTest {
         AdminUserUpdateDto dto = adminUpdate(null, null);
         ReflectionTestUtils.setField(dto, "newUsername", "misty@cerulean");
 
-        assertThatThrownBy(() -> userCommandService.adminUpdateUser("oak", USER_ID, dto))
+        assertThatThrownBy(() -> userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, dto))
                 .isInstanceOf(InvalidInputException.class);
 
         verify(userRepository, never()).save(any());
@@ -309,9 +311,20 @@ class UserCommandServiceTest {
     void adminDisableIsPersisted() {
         applyAdminUpdateForReal();
 
-        userCommandService.adminUpdateUser("oak", USER_ID, adminUpdate(null, false));
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, adminUpdate(null, false));
 
         assertThat(regularUser.getEnabled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("An admin edit is recorded under the admin's id, not the edited user's")
+    void adminEditRecordsTheAdminAsActor() {
+        applyAdminUpdateForReal();
+
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, adminUpdate(null, false));
+
+        verify(auditLogCommandService).log(eq(ADMIN_ID), eq("oak"), eq(AuditAction.ADMIN_USER_UPDATE),
+                eq("User"), eq(String.valueOf(USER_ID)));
     }
 
     @Test
@@ -319,7 +332,7 @@ class UserCommandServiceTest {
     void adminDisableRevokesSessions() {
         applyAdminUpdateForReal();
 
-        userCommandService.adminUpdateUser("oak", USER_ID, adminUpdate(null, false));
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, adminUpdate(null, false));
 
         verify(refreshTokenService).revokeAllForUser(USER_ID);
     }
@@ -329,7 +342,7 @@ class UserCommandServiceTest {
     void adminRoleChangeRevokesSessions() {
         applyAdminUpdateForReal();
 
-        userCommandService.adminUpdateUser("oak", USER_ID, adminUpdate("ADMIN", null));
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, adminUpdate("ADMIN", null));
 
         verify(refreshTokenService).revokeAllForUser(USER_ID);
     }
@@ -339,7 +352,7 @@ class UserCommandServiceTest {
     void adminUnrelatedEditKeepsSessions() {
         applyAdminUpdateForReal();
 
-        userCommandService.adminUpdateUser("oak", USER_ID, adminUpdate(null, null));
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, adminUpdate(null, null));
 
         verify(refreshTokenService, never()).revokeAllForUser(anyLong());
         verify(passwordResetService, never()).invalidateOutstandingLinks(anyLong());
@@ -352,7 +365,7 @@ class UserCommandServiceTest {
         AdminUserUpdateDto dto = adminUpdate(null, null);
         ReflectionTestUtils.setField(dto, "newEmail", "new@address.test");
 
-        userCommandService.adminUpdateUser("oak", USER_ID, dto);
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, dto);
 
         assertThat(regularUser.getEmail()).isEqualTo("new@address.test");
         verify(refreshTokenService).revokeAllForUser(USER_ID);
@@ -367,7 +380,7 @@ class UserCommandServiceTest {
         AdminUserUpdateDto dto = adminUpdate(null, null);
         ReflectionTestUtils.setField(dto, "newEmail", "ASH@test.local");
 
-        userCommandService.adminUpdateUser("oak", USER_ID, dto);
+        userCommandService.adminUpdateUser(ADMIN_ID, "oak", USER_ID, dto);
 
         verify(refreshTokenService, never()).revokeAllForUser(anyLong());
         verify(passwordResetService, never()).invalidateOutstandingLinks(anyLong());
@@ -382,7 +395,7 @@ class UserCommandServiceTest {
         runTransactionsInline();
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
-        userCommandService.adminBatchSoftDelete("oak", List.of(USER_ID, 99L, USER_ID));
+        userCommandService.adminBatchSoftDelete(ADMIN_ID, "oak", List.of(USER_ID, 99L, USER_ID));
 
         verify(transactionTemplate, times(3)).executeWithoutResult(any());
         assertThat(regularUser.getDeletedAt()).isNotNull();
@@ -396,13 +409,13 @@ class UserCommandServiceTest {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
         when(userRepository.findById(7L)).thenThrow(new IllegalStateException("boom"));
 
-        BatchUserActionResultDto result = userCommandService.adminBatchSoftDelete("oak", List.of(USER_ID, 99L, ADMIN_ID, 7L));
+        BatchUserActionResultDto result = userCommandService.adminBatchSoftDelete(ADMIN_ID, "oak", List.of(USER_ID, 99L, ADMIN_ID, 7L));
 
         assertThat(result.succeeded()).containsExactly(USER_ID);
         assertThat(result.skipped()).containsExactly(99L, ADMIN_ID);
         assertThat(result.failed()).containsExactly(7L);
 
-        verify(auditLogCommandService).log(eq("oak"), eq(AuditAction.ADMIN_BATCH_SOFT_DELETE),
+        verify(auditLogCommandService).log(eq(ADMIN_ID), eq("oak"), eq(AuditAction.ADMIN_BATCH_SOFT_DELETE),
                 eq("User"), isNull(), auditDetails.capture());
         assertThat(auditDetails.getValue()).contains("succeeded [2]").contains("skipped [99, 1]").contains("failed [7]");
     }
@@ -413,9 +426,9 @@ class UserCommandServiceTest {
         runTransactionsInline();
         List<Long> ids = java.util.stream.LongStream.rangeClosed(1, 100).boxed().toList();
 
-        userCommandService.adminBatchHardDelete("oak", ids);
+        userCommandService.adminBatchHardDelete(ADMIN_ID, "oak", ids);
 
-        verify(auditLogCommandService).log(eq("oak"), eq(AuditAction.ADMIN_BATCH_HARD_DELETE),
+        verify(auditLogCommandService).log(eq(ADMIN_ID), eq("oak"), eq(AuditAction.ADMIN_BATCH_HARD_DELETE),
                 eq("User"), isNull(), auditDetails.capture());
         assertThat(auditDetails.getValue()).contains("100 user id(s)");
     }

@@ -23,9 +23,9 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
 /**
- * A user's like on a public team. {@link Team#getLikeCount()} is incremented by the service
- * layer when a row is inserted here and decremented on delete; the composite key prevents
- * the same user from liking the same team twice.
+ * A user's like on a public team. The composite key prevents the same user from liking the same
+ * team twice. {@link Team#getLikeCount()} follows these rows through a database trigger (V26), so
+ * every insert or delete, cascades included, keeps it in step.
  */
 @Entity
 @Getter

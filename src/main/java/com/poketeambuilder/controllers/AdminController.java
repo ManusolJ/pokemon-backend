@@ -59,7 +59,7 @@ public class AdminController {
     @PostMapping("/seed")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SeedLogReadDto> triggerSeed(@AuthenticationPrincipal AuthenticatedUser user) {
-        SeedLog seedLog = seedService.triggerSeed(user.getUsername());
+        SeedLog seedLog = seedService.triggerSeed(user.getId(), user.getUsername());
         SeedLogReadDto seedLogReadDto = seedLogQueryService.findById(seedLog.getId());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(seedLogReadDto);
     }

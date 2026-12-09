@@ -27,5 +27,6 @@ public class TeamUpdateDto {
     private List<TeamPokemonCreateDto> pokemon;
 
     /** The {@code version} the client last read; see {@link TeamPatchDto#getVersion()}. */
+    @NotNull(message = "Team version is required")
     private Long version;
 }

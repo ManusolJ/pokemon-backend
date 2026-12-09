@@ -30,7 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Wraps a seed run in a {@link SeedLog} record so admins can audit triggered ingest jobs.
  *
- * <p>The seed pipeline is fired-and-polled: {@link #triggerSeed(String)} commits a
+ * <p>The seed pipeline is fired-and-polled: {@link #triggerSeed(Long, String)} commits a
  * {@code RUNNING} log row, dispatches the heavy work to a background virtual thread, and
  * returns immediately so the HTTP caller doesn't sit on a connection for minutes (and
  * doesn't get cut by intermediaries like Cloudflare's tunnel timeout). Admins poll
@@ -69,7 +69,7 @@ public class SeedLogCommandService {
      *
      * @throws ResourceAlreadyExistsException if another seed run is already in flight
      */
-    public SeedLog triggerSeed(String triggeredBy) {
+    public SeedLog triggerSeed(Long triggeredById, String triggeredBy) {
         seedLogRepository.findFirstByStatusOrderByStartedAtDesc(SeedStatus.RUNNING)
                 .ifPresent(running -> {
                     throw alreadyRunning(running.getId());
@@ -84,7 +84,7 @@ public class SeedLogCommandService {
 
         Long logId = seedLog.getId();
 
-        auditLogCommandService.log(triggeredBy, AuditAction.ADMIN_SEED_TRIGGERED, ENTITY_NAME, logId.toString(),
+        auditLogCommandService.log(triggeredById, triggeredBy, AuditAction.ADMIN_SEED_TRIGGERED, ENTITY_NAME, logId.toString(),
                 "Full PokeAPI catalogue re-import dispatched");
 
         taskExecutor.execute(() -> runSeed(logId));

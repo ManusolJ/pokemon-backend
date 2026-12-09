@@ -207,6 +207,19 @@ class SchemaConstraintsIntegrationTest extends PostgresTestBase {
         assertThat(teamVersion()).isEqualTo(before);
     }
 
+    // --- audit actor -----------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("An audit entry keeps its actor's id after the account is deleted")
+    void auditActorIdOutlivesTheAccount() {
+        execute("INSERT INTO app_user (id, username, email, password_hash) VALUES (7, 'gary', 'gary@pallet.test', 'hash')");
+        execute("INSERT INTO audit_log (actor_id, username, action) VALUES (7, 'gary', 'USER_SELF_DELETE')");
+
+        execute("DELETE FROM app_user WHERE id = 7");
+
+        assertThat(count("SELECT actor_id FROM audit_log WHERE username = 'gary'")).isEqualTo(7);
+    }
+
     // --- fixtures ------------------------------------------------------------------------------
 
     private void givenATeamOwnedByAshAndAFan() {

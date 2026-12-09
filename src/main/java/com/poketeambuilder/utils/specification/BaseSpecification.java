@@ -10,8 +10,10 @@ import org.springframework.data.jpa.domain.Specification;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 
+import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Fetch;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
@@ -69,8 +71,36 @@ public class BaseSpecification<T> implements Specification<T> {
         }
 
         String[] parts = key.split("\\.", 2);
-        Join<Object, Object> join = root.join(parts[0], JoinType.LEFT);
-        return join.get(parts[1]);
+        return joinFor(root, parts[0]).get(parts[1]);
+    }
+
+    /**
+     * The join to read {@code attribute}'s fields through: a fetch already on the root, else a
+     * join an earlier criterion made, else a new LEFT join. Without the reuse, every criterion on
+     * an association joined its table again, so a team query filtering on two owner fields while
+     * fetching the owner joined {@code app_user} three times.
+     *
+     * <p>A reused fetch may be an INNER join where the criterion would have made a LEFT one. That
+     * makes no difference to equality, range and LIKE criteria, which no row without the
+     * association passes anyway, nor to {@code IS NULL} on a mandatory association. Collection
+     * fetches are never reused: filtering through one would trim the fetched collection. Reusing a
+     * fetch as a join relies on Hibernate, whose fetches are also joins; elsewhere the check fails
+     * and a new join is made.</p>
+     */
+    private From<?, ?> joinFor(Root<T> root, String attribute) {
+        for (Fetch<T, ?> fetch : root.getFetches()) {
+            if (fetch.getAttribute().getName().equals(attribute)
+                    && !fetch.getAttribute().isCollection()
+                    && fetch instanceof Join<?, ?> join) {
+                return join;
+            }
+        }
+        for (Join<T, ?> join : root.getJoins()) {
+            if (join.getAttribute().getName().equals(attribute)) {
+                return join;
+            }
+        }
+        return root.join(attribute, JoinType.LEFT);
     }
 
     /**

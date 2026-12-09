@@ -14,6 +14,7 @@ import com.poketeambuilder.entities.TeamPokemon;
 
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
 import com.poketeambuilder.infrastructure.exceptions.StaleResourceException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
 import com.poketeambuilder.infrastructure.exceptions.IllegalTeamCompositionException;
 
@@ -154,12 +155,12 @@ class TeamCommandServiceTest {
     }
 
     @Test
-    @DisplayName("An owner cannot like their own team")
+    @DisplayName("An owner cannot like their own team, and is told it's a bad request rather than a conflict")
     void ownersCannotLikeTheirOwnTeam() {
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(owner, true)));
 
         assertThatThrownBy(() -> teamCommandService.likeTeam(OWNER_ID, TEAM_ID))
-                .isInstanceOf(ResourceAlreadyExistsException.class);
+                .isInstanceOf(InvalidInputException.class);
 
         verify(teamLikeRepository, never()).save(any());
     }
@@ -211,7 +212,7 @@ class TeamCommandServiceTest {
 
         teamCommandService.adminDeleteTeam(3L, TEAM_ID);
 
-        verify(auditLogCommandService).log(eq("oak"), eq(AuditAction.ADMIN_TEAM_DELETE),
+        verify(auditLogCommandService).log(eq(3L), eq("oak"), eq(AuditAction.ADMIN_TEAM_DELETE),
                 auditEntity.capture(), eq(String.valueOf(TEAM_ID)), auditDetails.capture());
 
         assertThat(auditEntity.getValue()).isEqualTo("Team");
@@ -410,21 +411,46 @@ class TeamCommandServiceTest {
     }
 
     @Test
-    @DisplayName("Clients that send no version are still served, unchecked")
-    void missingVersionSkipsTheCheck() {
+    @DisplayName("A write that names no version is refused rather than applied unchecked")
+    void missingVersionIsRefused() {
         Team team = team(owner, true);
         when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
 
-        teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch(false));
+        TeamPatchDto patch = patch(false);
+        patch.setVersion(null);
 
-        assertThat(team.getIsPublic()).isFalse();
+        assertThatThrownBy(() -> teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch))
+                .isInstanceOf(StaleResourceException.class);
+        assertThatThrownBy(() -> teamCommandService.updateTeam(OWNER_ID, TEAM_ID, updateTeam(false, null)))
+                .isInstanceOf(StaleResourceException.class);
+
+        assertThat(team.getIsPublic()).isTrue();
+        verify(teamPokemonRepository, never()).deleteByTeam(any());
+    }
+
+    @Test
+    @DisplayName("A patch with a name renames the team")
+    void patchRenamesTheTeam() {
+        Team team = team(owner, true);
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team));
+
+        TeamPatchDto patch = new TeamPatchDto();
+        patch.setName("Johto");
+        patch.setVersion(CURRENT_VERSION);
+
+        teamCommandService.patchTeam(OWNER_ID, TEAM_ID, patch);
+
+        assertThat(team.getName()).isEqualTo("Johto");
+        assertThat(team.getIsPublic()).isTrue();
     }
 
     // --- helpers ---------------------------------------------------------------------------
 
+    /** A visibility patch made from the current copy of the team. */
     private TeamPatchDto patch(boolean isPublic) {
         TeamPatchDto dto = new TeamPatchDto();
         ReflectionTestUtils.setField(dto, "isPublic", isPublic);
+        dto.setVersion(CURRENT_VERSION);
         return dto;
     }
 

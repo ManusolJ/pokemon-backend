@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verify;
 class AuditLogCommandServiceTest {
 
     private static final int COLUMN_WIDTH = 50;
+    private static final long ACTOR_ID = 1L;
 
     @Mock private AuditLogRepository auditLogRepository;
 
@@ -43,7 +44,7 @@ class AuditLogCommandServiceTest {
     @Test
     @DisplayName("An over-long entity reference is clipped rather than allowed to fail the insert")
     void clipsOverlongEntity() {
-        auditLogCommandService.log("oak", AuditAction.ADMIN_TEAM_DELETE, "E".repeat(200), "1");
+        auditLogCommandService.log(ACTOR_ID, "oak", AuditAction.ADMIN_TEAM_DELETE, "E".repeat(200), "1");
 
         assertThat(captured().getEntity()).hasSize(COLUMN_WIDTH);
     }
@@ -51,7 +52,7 @@ class AuditLogCommandServiceTest {
     @Test
     @DisplayName("An over-long entity id is clipped too")
     void clipsOverlongEntityId() {
-        auditLogCommandService.log("oak", AuditAction.ADMIN_BATCH_HARD_DELETE, "User", "9".repeat(200));
+        auditLogCommandService.log(ACTOR_ID, "oak", AuditAction.ADMIN_BATCH_HARD_DELETE, "User", "9".repeat(200));
 
         assertThat(captured().getEntityId()).hasSize(COLUMN_WIDTH);
     }
@@ -59,7 +60,7 @@ class AuditLogCommandServiceTest {
     @Test
     @DisplayName("Values that fit are stored untouched")
     void leavesShortValuesAlone() {
-        auditLogCommandService.log("oak", AuditAction.ADMIN_USER_UPDATE, "User", "42", "changed role");
+        auditLogCommandService.log(ACTOR_ID, "oak", AuditAction.ADMIN_USER_UPDATE, "User", "42", "changed role");
 
         AuditLog entry = captured();
         assertThat(entry.getEntity()).isEqualTo("User");
@@ -72,7 +73,7 @@ class AuditLogCommandServiceTest {
     void keepsFullDetails() {
         String details = "D".repeat(4000);
 
-        auditLogCommandService.log("oak", AuditAction.ADMIN_BATCH_SOFT_DELETE, "User", null, details);
+        auditLogCommandService.log(ACTOR_ID, "oak", AuditAction.ADMIN_BATCH_SOFT_DELETE, "User", null, details);
 
         assertThat(captured().getDetails()).isEqualTo(details);
     }
@@ -80,9 +81,19 @@ class AuditLogCommandServiceTest {
     @Test
     @DisplayName("A null reference stays null rather than becoming an empty string")
     void toleratesNullReferences() {
-        auditLogCommandService.log("oak", AuditAction.ADMIN_BATCH_REACTIVATE, "User", null);
+        auditLogCommandService.log(ACTOR_ID, "oak", AuditAction.ADMIN_BATCH_REACTIVATE, "User", null);
 
         assertThat(captured().getEntityId()).isNull();
+    }
+
+    @Test
+    @DisplayName("The actor's id is stored next to the name it goes by, so renames can't blur who acted")
+    void storesTheActorsId() {
+        auditLogCommandService.log(ACTOR_ID, "oak", AuditAction.ADMIN_USER_UPDATE, "User", "42");
+
+        AuditLog entry = captured();
+        assertThat(entry.getActorId()).isEqualTo(ACTOR_ID);
+        assertThat(entry.getUsername()).isEqualTo("oak");
     }
 
     private AuditLog captured() {

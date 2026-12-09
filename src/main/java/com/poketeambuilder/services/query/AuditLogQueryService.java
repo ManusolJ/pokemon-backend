@@ -30,6 +30,7 @@ import jakarta.validation.constraints.NotNull;
 public class AuditLogQueryService extends AbstractQueryService<AuditLog, Long, AuditLogFilterDto, AuditLogReadDto> {
 
     private static final String FIELD_ID = "id";
+    private static final String FIELD_ACTOR_ID = "actorId";
     private static final String FIELD_ACTION = "action";
     private static final String FIELD_ENTITY = "entity";
     private static final String FIELD_USERNAME = "username";
@@ -71,6 +72,9 @@ public class AuditLogQueryService extends AbstractQueryService<AuditLog, Long, A
 
         if (filter.getId() != null) {
             builder.with(FIELD_ID, filter.getId(), SearchOperation.EQUAL);
+        }
+        if (filter.getActorId() != null) {
+            builder.with(FIELD_ACTOR_ID, filter.getActorId(), SearchOperation.EQUAL);
         }
         if (filter.getUsername() != null && !filter.getUsername().isBlank()) {
             builder.with(FIELD_USERNAME, filter.getUsername(), SearchOperation.LIKE);

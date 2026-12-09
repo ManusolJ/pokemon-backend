@@ -176,7 +176,8 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
     /**
      * Wraps the supplied spec so {@link #applyFetches(Root, CriteriaQuery)} runs on data
      * queries but is skipped on count queries (joining fetches into a count would inflate
-     * the row count via 1:N joins and double-execute the join).
+     * the row count via 1:N joins and double-execute the join). The fetches go first, so
+     * criteria on the same association join through them instead of joining it again.
      */
     private Specification<E> withFetches(Specification<E> base) {
         Specification<E> fetchSpec = (root, query, cb) -> {
@@ -186,7 +187,7 @@ public abstract class AbstractQueryService<E, ID, F extends FilterDtoInterface, 
             return cb.conjunction();
         };
 
-        return base == null ? fetchSpec : base.and(fetchSpec);
+        return base == null ? fetchSpec : fetchSpec.and(base);
     }
 
     /**

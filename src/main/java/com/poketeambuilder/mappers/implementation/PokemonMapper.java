@@ -31,12 +31,14 @@ import com.poketeambuilder.mappers.helpers.resource.PokemonIngestionHelper;
 public interface PokemonMapper extends ReadMapper<Pokemon, PokemonReadDto>, ApiMapper<Pokemon, PokemonApiDto>, SummaryMapper<Pokemon, PokemonSummaryDto> {
 
     @Override
+    @Mapping(target = "order", source = "sortOrder")
     @Mapping(target = "abilities", ignore = true)
     @Mapping(target = "heightInMeters", source = "height", qualifiedByName = "convertHeight")
     @Mapping(target = "weightInKilograms", source = "weight", qualifiedByName = "convertWeight")
     PokemonReadDto toReadDto(Pokemon entity);
 
     @Override
+    @Mapping(target = "order", source = "sortOrder")
     PokemonSummaryDto toSummaryDto(Pokemon entity);
 
     @Override

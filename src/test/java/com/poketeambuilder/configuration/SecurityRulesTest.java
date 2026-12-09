@@ -113,7 +113,7 @@ class SecurityRulesTest {
 
     @BeforeEach
     void stubSeedTrigger() {
-        when(seedLogCommandService.triggerSeed(any())).thenReturn(SeedLog.builder().id(1L).build());
+        when(seedLogCommandService.triggerSeed(any(), any())).thenReturn(SeedLog.builder().id(1L).build());
     }
 
     @Nested

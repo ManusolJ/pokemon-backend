@@ -138,7 +138,7 @@ public class AuthService {
             String username = owner.getUsername();
             refreshTokenService.revokeFamily(familyId);
             log.warn("Refresh token reuse detected for user '{}', family {} — revoking all sessions", username, familyId);
-            auditLogCommandService.log(username,
+            auditLogCommandService.log(owner.getId(), username,
                     AuditAction.SECURITY_REFRESH_TOKEN_REUSE_DETECTED,
                     "RefreshToken",
                     familyId.toString(),
