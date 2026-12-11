@@ -68,6 +68,10 @@ public class Team {
     @Column(name = "is_public", nullable = false)
     private Boolean isPublic = false;
 
+    @Size(max = 10000)
+    @Column(name = "strategy", columnDefinition = "TEXT")
+    private String strategy;
+
     @Size(max = 36)
     @Column(name = "share_slug", unique = true, length = 36)
     private String slug;

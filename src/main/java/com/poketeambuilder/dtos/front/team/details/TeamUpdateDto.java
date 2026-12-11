@@ -21,6 +21,10 @@ public class TeamUpdateDto {
 
     private Boolean isPublic;
 
+    /** Left out to keep the current strategy; an empty one clears it. */
+    @Size(max = 10000, message = "Team strategy must be at most 10000 characters long")
+    private String strategy;
+
     @Valid
     @NotNull
     @Size(min = 1, max = 6, message = "A team must have between 1 and 6 Pokemon")

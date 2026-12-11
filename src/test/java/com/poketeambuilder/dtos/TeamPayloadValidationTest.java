@@ -106,6 +106,19 @@ class TeamPayloadValidationTest {
     }
 
     @Test
+    @DisplayName("A strategy of up to 10000 characters is accepted; one more is not")
+    void strategyLengthIsBounded() {
+        TeamUpdateDto atLimit = update(rosterOf(1));
+        ReflectionTestUtils.setField(atLimit, "strategy", "a".repeat(10_000));
+
+        TeamUpdateDto overLimit = update(rosterOf(1));
+        ReflectionTestUtils.setField(overLimit, "strategy", "a".repeat(10_001));
+
+        assertThat(violationPaths(atLimit)).doesNotContain("strategy");
+        assertThat(violationPaths(overLimit)).contains("strategy");
+    }
+
+    @Test
     @DisplayName("The EV total cap is enforced from a single shared constant")
     void evTotalCapIsEnforced() {
         TeamPokemonCreateDto atCap = member();

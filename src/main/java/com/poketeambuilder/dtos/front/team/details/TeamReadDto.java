@@ -16,6 +16,7 @@ public record TeamReadDto(
     String name,
     String slug,
     boolean isPublic,
+    String strategy,
     Integer likeCount,
     Instant createdAt,
     Instant updatedAt,
@@ -31,6 +32,6 @@ public record TeamReadDto(
      * a far-away call site that rebuilds the record by position.
      */
     public TeamReadDto withRosterAndLike(List<TeamPokemonReadDto> roster, boolean liked) {
-        return new TeamReadDto(id, name, slug, isPublic, likeCount, createdAt, updatedAt, version, owner, roster, liked);
+        return new TeamReadDto(id, name, slug, isPublic, strategy, likeCount, createdAt, updatedAt, version, owner, roster, liked);
     }
 }
