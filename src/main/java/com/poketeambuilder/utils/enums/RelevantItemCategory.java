@@ -14,6 +14,8 @@ public enum RelevantItemCategory implements ValuedEnum {
     CHOICE("choice"),
     JEWELS("jewels"),
     MEMORIES("memories"),
+    MEDICINE("medicine"),
+    OTHER_BERRIES("other"),
     IN_A_PINCH("in-a-pinch"),
     HELD_ITEMS("held-items"),
     Z_CRYSTALS("z-crystals"),
