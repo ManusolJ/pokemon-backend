@@ -91,6 +91,7 @@ public class TeamCommandService {
     private final PokemonAbilityRepository pokemonAbilityRepository;
 
     private final AuditLogCommandService auditLogCommandService;
+    private final GameFormatCommandService gameFormatCommandService;
 
     /** Creates a team owned by the authenticated user with a fresh share slug. */
     @Transactional
@@ -99,6 +100,7 @@ public class TeamCommandService {
 
         Team team = teamMapper.toEntity(dto);
         team.setOwner(owner);
+        team.setFormat(gameFormatCommandService.resolveForTeam(dto.getFormatId()));
         team.setSlug(newShareSlug());
 
         Team savedTeam = teamRepository.save(team);
@@ -128,6 +130,7 @@ public class TeamCommandService {
         deleteTeamPokemon(team);
 
         teamMapper.updateEntity(dto, team);
+        team.setFormat(gameFormatCommandService.resolveForTeam(dto.getFormatId()));
         rotateSlugIfMadePrivate(team, wasPublic);
         team.setUpdatedAt(Instant.now());
         Team savedTeam = teamRepository.save(team);

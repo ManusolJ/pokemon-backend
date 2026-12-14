@@ -1,5 +1,7 @@
 package com.poketeambuilder.services.query;
 
+import com.poketeambuilder.utils.specification.GameSpecifications;
+
 import java.util.List;
 
 import com.poketeambuilder.entities.Move;
@@ -182,6 +184,10 @@ public class MoveQueryService extends AbstractQueryService<Move, Integer, MoveFi
                 return root.get("id").in(subquery);
             };
             spec = spec.and(pokemonSpec);
+        }
+
+        if (filter.getGame() != null) {
+            spec = spec.and(GameSpecifications.movesIn(filter.getGame()));
         }
 
         return spec;

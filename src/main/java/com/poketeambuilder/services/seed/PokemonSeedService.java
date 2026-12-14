@@ -80,13 +80,15 @@ public class PokemonSeedService {
     private final PokemonAbilityRepository pokemonAbilityRepository;
 
     private final PokeApiClient pokeApiClient;
+    private final GameDataWriter gameDataWriter;
     private final TransactionTemplate transactionTemplate;
 
     public PokemonSeedService(PokemonMapper pokemonMapper, TypeRepository typeRepository, MoveRepository moveRepository, AbilityRepository abilityRepository, PokemonRepository pokemonRepository,
                               SpeciesRepository speciesRepository, PokemonMoveRepository pokemonMoveRepository,
                               PokemonAbilityRepository pokemonAbilityRepository,
-                              PokeApiClient pokeApiClient, TransactionTemplate transactionTemplate) {
+                              PokeApiClient pokeApiClient, GameDataWriter gameDataWriter, TransactionTemplate transactionTemplate) {
         this.pokeApiClient = pokeApiClient;
+        this.gameDataWriter = gameDataWriter;
         this.pokemonMapper = pokemonMapper;
         this.typeRepository = typeRepository;
         this.moveRepository = moveRepository;
@@ -252,13 +254,14 @@ public class PokemonSeedService {
     }
 
     /**
-     * Rebuilds {@code pokemon_move} for the forms in {@code pokemonDtos}, the same way
+     * Rebuilds {@code pokemon_move} and {@code game_learnset} for the forms in {@code pokemonDtos}, the same way
      * {@link #persistAbilities} rebuilds ability slots. Moves skipped on purpose (non-canon ids,
      * moves not seeded) don't count as a failure; a move that fails to map keeps the form's
      * stored learnset.
      */
     private PersistResult persistMoves(List<PokemonApiDto> pokemonDtos, int initialErrors) {
         List<PokemonMove> entries = new ArrayList<>();
+        List<GameLearnsets.Row> gameEntries = new ArrayList<>();
         Set<Integer> rebuiltIds = new HashSet<>();
         int errors = initialErrors;
 
@@ -273,6 +276,7 @@ public class PokemonSeedService {
 
             Pokemon pokemon = pokemonRepository.getReferenceById(dto.id());
             List<PokemonMove> forPokemon = new ArrayList<>();
+            List<GameLearnsets.Row> gameRowsForPokemon = new ArrayList<>();
             boolean complete = true;
 
             for (PokemonMoveApiDto moveDto : dto.moves()) {
@@ -290,6 +294,7 @@ public class PokemonSeedService {
                     }
 
                     Move move = moveRepository.getReferenceById(moveId);
+                    GameLearnsets.addRows(gameRowsForPokemon, dto.id(), moveId, GameLearnsets.gamesOf(moveDto));
 
                     Map<String, VersionGroupDetail> latestByMethod = getLatestByMethod(moveDto);
 
@@ -317,6 +322,7 @@ public class PokemonSeedService {
 
             rebuiltIds.add(dto.id());
             entries.addAll(forPokemon);
+            gameEntries.addAll(gameRowsForPokemon);
         }
 
         if (rebuiltIds.isEmpty()) {
@@ -325,6 +331,7 @@ public class PokemonSeedService {
 
         pokemonMoveRepository.deleteByPokemonIdIn(rebuiltIds);
         pokemonMoveRepository.saveAll(entries);
+        gameDataWriter.replaceLearnsets(rebuiltIds, gameEntries);
 
         return new PersistResult(entries.size(), errors);
     }

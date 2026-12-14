@@ -21,7 +21,7 @@ import com.poketeambuilder.mappers.common.MapperConfiguration;
 /**
  * Maps {@link Team} between persistence and its various front-end DTOs.
  */
-@Mapper(config = MapperConfiguration.class, uses = UserMapper.class)
+@Mapper(config = MapperConfiguration.class, uses = {UserMapper.class, GameFormatMapper.class})
 public interface TeamMapper extends ReadMapper<Team, TeamReadDto>, SummaryMapper<Team, TeamSummaryDto>, WriteMapper<Team, TeamCreateDto> {
 
     @Override

@@ -1,5 +1,7 @@
 package com.poketeambuilder.dtos.front.move;
 
+import com.poketeambuilder.utils.enums.Game;
+
 import com.poketeambuilder.interfaces.FilterDtoInterface;
 
 import java.util.List;
@@ -46,4 +48,7 @@ public class MoveFilterDto implements FilterDtoInterface {
     private Integer minAccuracy;
 
     private Integer maxAccuracy;
+
+    /** Only entries available in this game: species in its Pokedex, moves in its learnsets. */
+    private Game game;
 }

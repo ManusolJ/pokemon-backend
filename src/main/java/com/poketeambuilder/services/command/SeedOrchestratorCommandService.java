@@ -11,6 +11,7 @@ import com.poketeambuilder.services.seed.NatureSeedService;
 import com.poketeambuilder.services.seed.AbilitySeedService;
 import com.poketeambuilder.services.seed.PokemonSeedService;
 import com.poketeambuilder.services.seed.SpeciesSeedService;
+import com.poketeambuilder.services.seed.GameAvailabilitySeedService;
 
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -53,6 +54,7 @@ public class SeedOrchestratorCommandService {
     private final AbilitySeedService abilitySeedService;
     private final SpeciesSeedService speciesSeedService;
     private final PokemonSeedService pokemonSeedService;
+    private final GameAvailabilitySeedService gameAvailabilitySeedService;
 
     private final CacheManager cacheManager;
 
@@ -77,7 +79,8 @@ public class SeedOrchestratorCommandService {
                     .add(itemSeedService.seed())
                     .add(moveSeedService.seed())
                     .add(speciesSeedService.seed())
-                    .add(pokemonSeedService.seed());
+                    .add(pokemonSeedService.seed())
+                    .add(gameAvailabilitySeedService.seed());
 
             log.info("Seed completed: {} entries, {} errors", result.entriesAdded(), result.errors());
 

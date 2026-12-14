@@ -46,6 +46,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.validation.annotation.Validated;
 
 import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.CriteriaQuery;
 
 import jakarta.validation.Valid;
@@ -67,6 +68,7 @@ public class TeamQueryService extends AbstractQueryService<Team, Long, TeamFilte
     private static final String FIELD_SLUG = "slug";
     private static final String FIELD_IS_PUBLIC = "isPublic";
     private static final String FIELD_OWNER_ID = "owner.id";
+    private static final String FIELD_FORMAT_ID = "format.id";
     private static final String FIELD_OWNER_DELETED_AT = "owner.deletedAt";
 
     private final TeamMapper teamMapper;
@@ -114,6 +116,7 @@ public class TeamQueryService extends AbstractQueryService<Team, Long, TeamFilte
     @Override
     protected void applyFetches(Root<Team> root, CriteriaQuery<?> query) {
         root.fetch("owner");
+        root.fetch("format", JoinType.LEFT);
     }
 
     @Override
@@ -260,6 +263,10 @@ public class TeamQueryService extends AbstractQueryService<Team, Long, TeamFilte
         }
         if (filter.getUserId() != null) {
             builder.with(FIELD_OWNER_ID, filter.getUserId(), SearchOperation.EQUAL);
+        }
+
+        if (filter.getFormatId() != null) {
+            builder.with(FIELD_FORMAT_ID, filter.getFormatId(), SearchOperation.EQUAL);
         }
         if (Boolean.TRUE.equals(filter.getOwnerActive())) {
             builder.with(FIELD_OWNER_DELETED_AT, null, SearchOperation.IS_NULL);

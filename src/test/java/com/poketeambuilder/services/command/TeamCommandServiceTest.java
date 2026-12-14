@@ -99,6 +99,7 @@ class TeamCommandServiceTest {
     @Mock private PokemonMoveRepository pokemonMoveRepository;
     @Mock private PokemonAbilityRepository pokemonAbilityRepository;
     @Mock private AuditLogCommandService auditLogCommandService;
+    @Mock private GameFormatCommandService gameFormatCommandService;
 
     @InjectMocks private TeamCommandService teamCommandService;
 

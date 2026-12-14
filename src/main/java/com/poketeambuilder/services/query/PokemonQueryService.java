@@ -1,5 +1,7 @@
 package com.poketeambuilder.services.query;
 
+import com.poketeambuilder.utils.specification.GameSpecifications;
+
 import java.util.Map;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -212,7 +214,8 @@ public class PokemonQueryService extends AbstractQueryService<Pokemon, Integer, 
         addRange(builder, FIELD_BASE_SP_DEF, filter.getMinBaseSpDef(), filter.getMaxBaseSpDef());
         addRange(builder, FIELD_BASE_SPEED, filter.getMinBaseSpeed(), filter.getMaxBaseSpeed());
 
-        return addTypeFilter(addSpeciesFilters(builder.build(), filter), filter);
+        Specification<Pokemon> spec = addTypeFilter(addSpeciesFilters(builder.build(), filter), filter);
+        return filter.getGame() == null ? spec : spec.and(GameSpecifications.pokemonIn(filter.getGame()));
     }
 
     /**

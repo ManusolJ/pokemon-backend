@@ -67,6 +67,7 @@ class PokemonSeedServiceTest {
     @Mock private PokemonMoveRepository pokemonMoveRepository;
     @Mock private PokemonAbilityRepository pokemonAbilityRepository;
     @Mock private PokeApiClient pokeApiClient;
+    @Mock private GameDataWriter gameDataWriter;
     @Mock private TransactionTemplate transactionTemplate;
 
     private PokemonSeedService service;
@@ -75,7 +76,7 @@ class PokemonSeedServiceTest {
     void setUp() {
         service = new PokemonSeedService(pokemonMapper, typeRepository, moveRepository, abilityRepository,
                 pokemonRepository, speciesRepository, pokemonMoveRepository, pokemonAbilityRepository,
-                pokeApiClient, transactionTemplate);
+                pokeApiClient, gameDataWriter, transactionTemplate);
 
         when(transactionTemplate.execute(any())).thenAnswer(invocation ->
                 invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));

@@ -1,5 +1,7 @@
 package com.poketeambuilder.dtos.front.pokemon.form;
 
+import com.poketeambuilder.utils.enums.Game;
+
 import java.util.List;
 
 import com.poketeambuilder.interfaces.FilterDtoInterface;
@@ -79,4 +81,7 @@ public class PokemonFilterDto implements FilterDtoInterface {
 
     private Integer minEvolutionLevel;
     private Integer maxEvolutionLevel;
+
+    /** Only entries available in this game: species in its Pokedex, moves in its learnsets. */
+    private Game game;
 }

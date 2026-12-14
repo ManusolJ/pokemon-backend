@@ -26,6 +26,8 @@ public class TeamFilterDto implements FilterDtoInterface {
 
     private Boolean isPublic;
 
+    private Integer formatId;
+
     private Boolean ownerActive;
 
     /** Returns a shallow copy with every field carried over. Used to apply per-endpoint overrides safely. */

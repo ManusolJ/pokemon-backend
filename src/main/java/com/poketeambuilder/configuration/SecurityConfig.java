@@ -81,7 +81,8 @@ public class SecurityConfig {
 
     /** Cacheable catalog reads by slug, and the page index the frontend's sitemap is built from. */
     private static final String[] PUBLIC_CATALOG_GETS = {
-            "/api/pokemon/species/*", "/api/moves/name/*", "/api/catalog/index"
+            "/api/pokemon/species/*", "/api/moves/name/*", "/api/catalog/index",
+            "/api/formats", "/api/formats/*", "/api/games/*/changes", "/api/games/*/learnsets/*"
     };
 
     private final CorsProperties corsProperties;

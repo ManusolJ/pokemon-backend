@@ -68,6 +68,11 @@ public class Team {
     @Column(name = "is_public", nullable = false)
     private Boolean isPublic = false;
 
+    /** The format the team is built for, or {@code null} for a Free build. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "format_id")
+    private GameFormat format;
+
     @Size(max = 10000)
     @Column(name = "strategy", columnDefinition = "TEXT")
     private String strategy;

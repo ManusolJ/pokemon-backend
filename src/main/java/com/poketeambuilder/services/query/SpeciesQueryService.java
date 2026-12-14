@@ -1,5 +1,7 @@
 package com.poketeambuilder.services.query;
 
+import com.poketeambuilder.utils.specification.GameSpecifications;
+
 import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
@@ -287,6 +289,10 @@ public class SpeciesQueryService extends AbstractQueryService<PokemonSpecies, In
         }
         if (Boolean.TRUE.equals(filter.getEvolvesWithHappiness())) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get(FIELD_EVOLUTION_TRIGGER), EVOLVES_WITH_HAPPINESS_TRIGGER));
+        }
+
+        if (filter.getGame() != null) {
+            spec = spec.and(GameSpecifications.speciesIn(filter.getGame()));
         }
 
         return addPokemonFilters(spec, filter);
