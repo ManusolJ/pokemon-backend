@@ -3,6 +3,9 @@ package com.poketeambuilder.services.command;
 import java.util.List;
 import java.util.Optional;
 
+import com.poketeambuilder.utils.enums.BattleStyle;
+import com.poketeambuilder.utils.enums.Game;
+import com.poketeambuilder.entities.GameFormat;
 import com.poketeambuilder.dtos.front.team.details.TeamCreateDto;
 import com.poketeambuilder.dtos.front.team.details.TeamPatchDto;
 import com.poketeambuilder.dtos.front.team.details.TeamUpdateDto;
@@ -102,6 +105,8 @@ class TeamCommandServiceTest {
     @Mock private GameFormatCommandService gameFormatCommandService;
 
     @InjectMocks private TeamCommandService teamCommandService;
+
+    private static final int CHAMPIONS_FORMAT_ID = 7;
 
     @Captor private ArgumentCaptor<String> auditEntity;
     @Captor private ArgumentCaptor<String> auditDetails;
@@ -233,6 +238,54 @@ class TeamCommandServiceTest {
     }
 
     // --- roster legality -------------------------------------------------------------------
+
+    @Test
+    @DisplayName("A Champions team over 66 Stat Points is refused before anything is written")
+    void championsTeamsKeepToStatPointLimits() {
+        TeamCreateDto dto = championsPayload();
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "evAtk", 32);
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "evSpeed", 32);
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "evHp", 4);
+
+        assertThatThrownBy(() -> teamCommandService.createTeam(OWNER_ID, dto))
+                .isInstanceOf(IllegalTeamCompositionException.class)
+                .hasMessageContaining("68 Stat Points");
+
+        verify(teamPokemonRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A Champions team is saved at level 50, with IVs of 31 and without Tera, whatever was sent")
+    void championsTeamsAreLevel50WithoutTera() {
+        stubLegalRoster();
+        TeamCreateDto dto = championsPayload();
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "level", 100);
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "teraTypeId", 13);
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "ivAtk", 0);
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "evAtk", 32);
+
+        teamCommandService.createTeam(OWNER_ID, dto);
+
+        ArgumentCaptor<TeamPokemon> saved = ArgumentCaptor.forClass(TeamPokemon.class);
+        verify(teamPokemonRepository).save(saved.capture());
+        assertThat(saved.getValue().getLevel()).isEqualTo(50);
+        assertThat(saved.getValue().getIvAtk()).isEqualTo(31);
+        assertThat(saved.getValue().getTeraType()).isNull();
+        verify(typeRepository, never()).getReferenceById(any());
+    }
+
+    @Test
+    @DisplayName("A Free build keeps Scarlet/Violet's EV limits")
+    void freeBuildsUseEvLimits() {
+        stubLegalRoster();
+        TeamCreateDto dto = createTeam();
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "evAtk", 252);
+        ReflectionTestUtils.setField(dto.getPokemon().getFirst(), "evSpeed", 252);
+
+        teamCommandService.createTeam(OWNER_ID, dto);
+
+        verify(teamPokemonRepository).save(any(TeamPokemon.class));
+    }
 
     @Test
     @DisplayName("An ability the form cannot have is rejected before anything is written")
@@ -493,6 +546,15 @@ class TeamCommandServiceTest {
                 .likeCount(0)
                 .version(CURRENT_VERSION)
                 .build();
+    }
+
+    /** A payload for a Champions format, which the format service resolves. */
+    private TeamCreateDto championsPayload() {
+        GameFormat regMd = GameFormat.builder().name("Reg M-D").game(Game.CHAMPIONS).battleStyle(BattleStyle.DOUBLES).build();
+        when(gameFormatCommandService.resolveForTeam(CHAMPIONS_FORMAT_ID)).thenReturn(regMd);
+        TeamCreateDto dto = createTeam();
+        ReflectionTestUtils.setField(dto, "formatId", CHAMPIONS_FORMAT_ID);
+        return dto;
     }
 
     /** Builds a payload. Deliberately free of stubbing, so a caller can see what it is arranging. */

@@ -8,9 +8,11 @@ import com.poketeambuilder.dtos.front.format.GameFormatWriteDto;
 
 import com.poketeambuilder.mappers.implementation.GameFormatMapper;
 
+import com.poketeambuilder.repositories.TeamRepository;
 import com.poketeambuilder.repositories.GameFormatRepository;
 
 import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidOperationException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
 import com.poketeambuilder.infrastructure.exceptions.ResourceAlreadyExistsException;
 
@@ -37,6 +39,7 @@ public class GameFormatCommandService {
     private static final int MAX_NAME_LENGTH = 80;
 
     private final GameFormatMapper gameFormatMapper;
+    private final TeamRepository teamRepository;
     private final GameFormatRepository gameFormatRepository;
     private final AuditLogCommandService auditLogCommandService;
 
@@ -61,6 +64,12 @@ public class GameFormatCommandService {
         String name = dto.getName().trim();
         if (gameFormatRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw new ResourceAlreadyExistsException("A format named '" + name + "' already exists");
+        }
+
+        if (dto.getGame() != format.getGame() && teamRepository.existsByFormatId(id)) {
+            throw new InvalidOperationException("Teams already use this format, so its game can't change: "
+                    + "their stats are stored for " + format.getGame().trainingLabel()
+                    + ". Create a new format for the other game instead.");
         }
 
         gameFormatMapper.updateEntity(dto, format);

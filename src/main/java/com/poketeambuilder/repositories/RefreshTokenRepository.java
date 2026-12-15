@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 import com.poketeambuilder.entities.RefreshToken;
 
+import com.poketeambuilder.utils.enums.UserRole;
+
 /**
  * Storage for issued refresh tokens. Tokens are persisted as SHA-256 hashes and
  * grouped into rotation lineages via {@link RefreshToken#getFamilyId()} so detected reuse
@@ -56,8 +58,13 @@ public interface RefreshTokenRepository extends BaseRepository<RefreshToken, Lon
 
     /**
      * Distinct users issued a token since {@code since}: a sign-in or a refresh, so users active
-     * in that span. Expired tokens are purged daily, so this can't look back past their lifetime.
+     * in that span. Accounts with {@code excludedRole} aren't counted, so admins checking the
+     * site don't show up as activity. Expired tokens are purged daily, so this can't look back
+     * past their lifetime.
      */
-    @Query("SELECT COUNT(DISTINCT rt.user.id) FROM RefreshToken rt WHERE rt.createdAt >= :since")
-    long countUsersIssuedTokensSince(@Param("since") Instant since);
+    @Query("""
+            SELECT COUNT(DISTINCT rt.user.id) FROM RefreshToken rt
+            WHERE rt.createdAt >= :since AND rt.user.role <> :excludedRole
+            """)
+    long countUsersIssuedTokensSince(@Param("since") Instant since, @Param("excludedRole") UserRole excludedRole);
 }

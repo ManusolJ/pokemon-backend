@@ -7,9 +7,13 @@ import com.poketeambuilder.utils.enums.BattleStyle;
 
 import com.poketeambuilder.mappers.implementation.GameFormatMapper;
 
+import com.poketeambuilder.repositories.TeamRepository;
 import com.poketeambuilder.repositories.GameFormatRepository;
 
+import com.poketeambuilder.dtos.front.format.GameFormatWriteDto;
+
 import com.poketeambuilder.infrastructure.exceptions.InvalidInputException;
+import com.poketeambuilder.infrastructure.exceptions.InvalidOperationException;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -35,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class GameFormatCommandServiceTest {
 
     @Mock private GameFormatMapper gameFormatMapper;
+    @Mock private TeamRepository teamRepository;
     @Mock private GameFormatRepository gameFormatRepository;
     @Mock private AuditLogCommandService auditLogCommandService;
 
@@ -80,5 +85,28 @@ class GameFormatCommandServiceTest {
 
         assertThat(service.resolveForTeam(null)).isNull();
         assertThatThrownBy(() -> service.resolveForTeam(404)).isInstanceOf(InvalidInputException.class);
+    }
+
+    @Test
+    @DisplayName("A format teams use can't switch to another game; its name and dates still can change")
+    void gameIsFixedOnceTeamsUseTheFormat() {
+        GameFormat used = GameFormat.builder().name("Reg M-D").game(Game.CHAMPIONS).battleStyle(BattleStyle.DOUBLES).build();
+        when(gameFormatRepository.findById(1)).thenReturn(Optional.of(used));
+        when(teamRepository.existsByFormatId(1)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.update(9L, "admin", 1, write("Reg M-D", Game.SV)))
+                .isInstanceOf(InvalidOperationException.class)
+                .hasMessageContaining("Stat Points");
+
+        service.update(9L, "admin", 1, write("Reg M-D (renamed)", Game.CHAMPIONS));
+        verify(gameFormatMapper).updateEntity(any(GameFormatWriteDto.class), any(GameFormat.class));
+    }
+
+    private static GameFormatWriteDto write(String name, Game game) {
+        GameFormatWriteDto dto = new GameFormatWriteDto();
+        dto.setName(name);
+        dto.setGame(game);
+        dto.setBattleStyle(BattleStyle.DOUBLES);
+        return dto;
     }
 }

@@ -39,6 +39,9 @@ public interface TeamRepository extends BaseRepository<Team, Long> {
     /** Teams visible in the public listing. Usage stats total. */
     long countByIsPublicTrue();
 
+    /** Whether any team is built for the format. */
+    boolean existsByFormatId(Integer formatId);
+
     /** Creation instants since {@code since}. Bucketed per day by the usage stats. */
     @Query("SELECT t.createdAt FROM Team t WHERE t.createdAt >= :since")
     List<Instant> findCreatedAtSince(@Param("since") Instant since);

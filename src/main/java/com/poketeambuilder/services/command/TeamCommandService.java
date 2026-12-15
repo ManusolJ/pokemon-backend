@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.poketeambuilder.infrastructure.exceptions.ResourceNotFoundException;
 import com.poketeambuilder.infrastructure.exceptions.StaleResourceException;
@@ -43,6 +44,7 @@ import com.poketeambuilder.repositories.TeamPokemonRepository;
 import com.poketeambuilder.repositories.PokemonAbilityRepository;
 import com.poketeambuilder.repositories.TeamPokemonMoveRepository;
 
+import com.poketeambuilder.utils.enums.Game;
 import com.poketeambuilder.utils.enums.UserRole;
 import com.poketeambuilder.utils.enums.AuditAction;
 
@@ -260,13 +262,26 @@ public class TeamCommandService {
         teamLikeRepository.deleteById(likeId);
     }
 
+    /**
+     * Writes the roster under the rules of the team's game. For Champions that means Stat Points
+     * within 32 per stat and 66 in all, and level 50, IVs of 31 and no Tera type whatever was sent.
+     */
     private void buildAndSavePokemon(Team team, List<TeamPokemonCreateDto> pokemonDtos) {
+        Game game = team.getFormat() == null ? Game.SV : team.getFormat().getGame();
+
         for (int i = 0; i < pokemonDtos.size(); i++) {
             TeamPokemonCreateDto pokemonDto = pokemonDtos.get(i);
 
+            validateSpread(pokemonDto, game, i + 1);
             validateLegality(pokemonDto);
 
             TeamPokemon teamPokemon = teamPokemonMapper.toEntity(pokemonDto);
+            if (game.fixedLevel() != null) {
+                teamPokemon.setLevel(game.fixedLevel());
+            }
+            if (game.fixedIv() != null) {
+                setAllIvs(teamPokemon, game.fixedIv());
+            }
             teamPokemon.setTeam(team);
             teamPokemon.setSlot(i + 1);
             teamPokemon.setPokemon(pokemonRepository.getReferenceById(pokemonDto.getPokemonId()));
@@ -278,7 +293,7 @@ public class TeamCommandService {
             if (pokemonDto.getItemId() != null) {
                 teamPokemon.setHeldItem(itemRepository.getReferenceById(pokemonDto.getItemId()));
             }
-            if (pokemonDto.getTeraTypeId() != null) {
+            if (pokemonDto.getTeraTypeId() != null && game.hasTera()) {
                 teamPokemon.setTeraType(typeRepository.getReferenceById(pokemonDto.getTeraTypeId()));
             }
 
@@ -295,6 +310,31 @@ public class TeamCommandService {
                 teamPokemonMoveRepository.save(teamPokemonMove);
             }
         }
+    }
+
+    /** The spread must fit the game: 252/510 EVs for Scarlet/Violet, 32/66 Stat Points for Champions. */
+    private void validateSpread(TeamPokemonCreateDto dto, Game game, int slot) {
+        List<Integer> values = Stream.of(dto.getEvHp(), dto.getEvAtk(), dto.getEvDef(),
+                        dto.getEvSpAtk(), dto.getEvSpDef(), dto.getEvSpeed())
+                .map(value -> value == null ? 0 : value)
+                .toList();
+        int total = values.stream().mapToInt(Integer::intValue).sum();
+        int highest = values.stream().mapToInt(Integer::intValue).max().orElse(0);
+
+        if (highest > game.maxPerStat() || total > game.maxTotal()) {
+            throw new IllegalTeamCompositionException(String.format(
+                    "Slot %d has %d %s, %d in its highest stat; this format allows at most %d per stat and %d in all.",
+                    slot, total, game.trainingLabel(), highest, game.maxPerStat(), game.maxTotal()));
+        }
+    }
+
+    private static void setAllIvs(TeamPokemon teamPokemon, int iv) {
+        teamPokemon.setIvHp(iv);
+        teamPokemon.setIvAtk(iv);
+        teamPokemon.setIvDef(iv);
+        teamPokemon.setIvSpAtk(iv);
+        teamPokemon.setIvSpDef(iv);
+        teamPokemon.setIvSpeed(iv);
     }
 
     /**
