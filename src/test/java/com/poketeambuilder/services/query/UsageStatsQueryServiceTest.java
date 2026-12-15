@@ -1,5 +1,6 @@
 package com.poketeambuilder.services.query;
 
+import com.poketeambuilder.utils.enums.UserRole;
 import com.poketeambuilder.dtos.front.admin.stats.UsageStatsDto;
 import com.poketeambuilder.dtos.front.admin.stats.DailyUsageDto;
 
@@ -33,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -88,7 +90,7 @@ class UsageStatsQueryServiceTest {
         when(teamRepository.findCreatedAtSince(any())).thenReturn(List.of());
         when(teamLikeRepository.findCreatedAtSince(any())).thenReturn(List.of());
         when(teamRepository.countEditedSince(any())).thenReturn(3L);
-        when(refreshTokenRepository.countUsersIssuedTokensSince(any())).thenReturn(2L, 5L);
+        when(refreshTokenRepository.countUsersIssuedTokensSince(any(), eq(UserRole.ADMIN))).thenReturn(2L, 5L);
         when(teamPokemonRepository.findMostUsedPokemon(any())).thenReturn(List.of());
         when(searchMissRepository.findByLastSeenGreaterThanEqual(any(), any())).thenReturn(List.of());
 

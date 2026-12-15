@@ -8,8 +8,8 @@ import java.util.List;
  *
  * @param days          length of the window, ending today, that {@code daily},
  *                      {@code teamsEdited} and {@code missedSearches} cover
- * @param activeUsers1d signed-in users seen in the last 24 hours
- * @param activeUsers7d signed-in users seen in the last 7 days; sessions last 7 days, so
+ * @param activeUsers1d non-admin users who signed in or kept a session open in the last 24 hours
+ * @param activeUsers7d the same over the last 7 days; sessions last 7 days, so
  *                      nothing older can be counted
  * @param teamsEdited   teams saved again after creation, last saved within the window
  */

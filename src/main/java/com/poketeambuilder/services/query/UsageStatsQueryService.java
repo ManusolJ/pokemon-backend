@@ -7,6 +7,8 @@ import com.poketeambuilder.dtos.front.admin.stats.PokemonUsageDto;
 
 import com.poketeambuilder.mappers.implementation.SearchMissMapper;
 
+import com.poketeambuilder.utils.enums.UserRole;
+
 import com.poketeambuilder.repositories.TeamRepository;
 import com.poketeambuilder.repositories.UserRepository;
 import com.poketeambuilder.repositories.TeamLikeRepository;
@@ -92,8 +94,8 @@ public class UsageStatsQueryService {
                 now,
                 days,
                 totals,
-                refreshTokenRepository.countUsersIssuedTokensSince(now.minus(1, ChronoUnit.DAYS)),
-                refreshTokenRepository.countUsersIssuedTokensSince(now.minus(7, ChronoUnit.DAYS)),
+                refreshTokenRepository.countUsersIssuedTokensSince(now.minus(1, ChronoUnit.DAYS), UserRole.ADMIN),
+                refreshTokenRepository.countUsersIssuedTokensSince(now.minus(7, ChronoUnit.DAYS), UserRole.ADMIN),
                 teamRepository.countEditedSince(since),
                 daily,
                 topPokemon,

@@ -43,7 +43,7 @@ class UsageStatsQueriesIntegrationTest extends PostgresTestBase {
     @Autowired private RefreshTokenRepository refreshTokenRepository;
 
     @Test
-    @DisplayName("Counts live accounts, registrations since a cutoff, and users with recent sessions")
+    @DisplayName("Counts live accounts, registrations since a cutoff, and non-admin users with recent sessions")
     void countsUsersAndActivity() {
         Instant hourAgo = Instant.now().minus(1, ChronoUnit.HOURS);
         AppUser ash = persist(user("ash"));
@@ -51,14 +51,18 @@ class UsageStatsQueriesIntegrationTest extends PostgresTestBase {
         AppUser gary = user("gary");
         gary.setDeletedAt(Instant.now());
         persist(gary);
+        AppUser oak = user("oak");
+        oak.setRole(UserRole.ADMIN);
+        persist(oak);
         session(ash);
         session(ash);
+        session(oak);
         em.flush();
 
-        assertThat(userRepository.countByDeletedAtIsNull()).isEqualTo(2);
-        assertThat(userRepository.findCreatedAtSince(hourAgo)).hasSize(3);
-        assertThat(refreshTokenRepository.countUsersIssuedTokensSince(hourAgo)).isEqualTo(1);
-        assertThat(refreshTokenRepository.countUsersIssuedTokensSince(Instant.now().plusSeconds(60))).isZero();
+        assertThat(userRepository.countByDeletedAtIsNull()).isEqualTo(3);
+        assertThat(userRepository.findCreatedAtSince(hourAgo)).hasSize(4);
+        assertThat(refreshTokenRepository.countUsersIssuedTokensSince(hourAgo, UserRole.ADMIN)).isEqualTo(1);
+        assertThat(refreshTokenRepository.countUsersIssuedTokensSince(Instant.now().plusSeconds(60), UserRole.ADMIN)).isZero();
     }
 
     @Test
